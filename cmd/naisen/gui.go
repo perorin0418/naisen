@@ -36,11 +36,13 @@ const guiUsage = `使い方: naisen gui [--line 番号] [--dir DIR] [--no-open]
 
 ドラッグ&ドロップでファイルをやり取りするウィンドウを開きます（通話中に使います。通話を始める前に開いてもかまいません）。
 
-  - ウィンドウには相手側のディレクトリの一覧が出ます。フォルダーはダブルクリックで開きます
-  - エクスプローラーなどからファイル・フォルダーをウィンドウにドロップすると、表示中の相手側のディレクトリに送ります
-  - 一覧の項目をウィンドウの外（エクスプローラーなど）へドラッグすると、そこに受け取ります
+  - ウィンドウは左右に分かれ、左に自分（こちら側）、右に相手側のディレクトリの一覧が出ます。
+    フォルダーはダブルクリックで開きます
+  - 左の項目を右へドラッグする（または「送る →」ボタン）と、右に表示中の相手側のディレクトリに送ります
+  - 右の項目を左へドラッグする（または「← 受け取る」ボタン）と、左に表示中のこちら側のディレクトリに受け取ります
+  - エクスプローラーなどからファイル・フォルダーを右にドロップすると、相手側に送ります
+  - 右の項目をウィンドウの外（エクスプローラーなど）へドラッグすると、そこに受け取ります
     （Edge・Chrome のときだけ。フォルダーは zip になります）
-  - 「受け取る」ボタンでは、--dir のディレクトリ（既定はカレントディレクトリ）に受け取ります
 
 ウィンドウは Edge か Chrome のアプリモード（アドレスバーのないウィンドウ）で開きます。
 見つからなければ既定のブラウザーで開きます。画面を表示できない環境（koya の中など）では、表示した URL を
@@ -49,7 +51,7 @@ const guiUsage = `使い方: naisen gui [--line 番号] [--dir DIR] [--no-open]
 オプション:
   --line 番号  使う電話（このマシンの naisen・naisen call の番号）。電話が1つだけか、通話中の電話が1つだけなら省略できる
                （環境変数 NAISEN_LINE でも指定できる）。対話プロンプトの gui はその電話の番号で開く
-  --dir DIR   「受け取る」ボタンで受け取る先（既定はカレントディレクトリ）
+  --dir DIR   左（こちら側）に最初に出すディレクトリ（既定はカレントディレクトリ）
   --no-open   ウィンドウを開かず、URL を表示するだけにする
 `
 
@@ -105,6 +107,8 @@ func cmdGui(args []string) int {
 	mux.HandleFunc("GET /{$}", g.page)
 	mux.HandleFunc("GET /api/status", g.api(g.status))
 	mux.HandleFunc("GET /api/ls", g.api(g.list))
+	mux.HandleFunc("GET /api/lls", g.api(g.localList))
+	mux.HandleFunc("POST /api/put", g.api(g.put))
 	mux.HandleFunc("POST /api/upload", g.api(g.upload))
 	mux.HandleFunc("POST /api/get", g.api(g.get))
 	mux.HandleFunc("GET /api/download/{name}", g.downloadHandler)
@@ -214,7 +218,7 @@ func (g *guiServer) api(h func(r *http.Request) (any, error)) http.HandlerFunc {
 }
 
 func (g *guiServer) status(r *http.Request) (any, error) {
-	res := map[string]any{"local": g.localDir, "line": g.line, "inCall": false}
+	res := map[string]any{"local": g.localDir, "line": g.line, "inCall": false, "self": selfName()}
 	c, err := g.dial()
 	if err != nil {
 		res["message"] = fmt.Sprintf("番号 %d の naisen が終わっています", g.line)
@@ -230,6 +234,7 @@ func (g *guiServer) status(r *http.Request) (any, error) {
 		return nil, err
 	}
 	res["inCall"] = info.InCall
+	res["peer"] = info.Peer
 	if info.InCall {
 		res["message"] = info.Status
 	} else {
@@ -342,7 +347,59 @@ func (g *guiServer) upload(r *http.Request) (any, error) {
 	return res, nil
 }
 
-// get は相手側の path を、この側の localDir に受け取る。
+// selfName はこの側の user@host を返す（左のペーンの見出し用）。
+func selfName() string {
+	h := session.LocalHello()
+	if h.User == "" {
+		return h.Host
+	}
+	return h.User + "@" + h.Host
+}
+
+// localPath はこの側のパスを絶対パスにする。空なら localDir、~ はホームディレクトリ、相対パスは localDir から。
+func (g *guiServer) localPath(p string) string {
+	if p == "" {
+		return g.localDir
+	}
+	if p == "~" || strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`) {
+		if home, err := os.UserHomeDir(); err == nil {
+			p = filepath.Join(home, p[1:])
+		}
+	}
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(g.localDir, p)
+	}
+	return filepath.Clean(p)
+}
+
+// localList はこの側（左のペーン）のディレクトリの一覧を返す。
+func (g *guiServer) localList(r *http.Request) (any, error) {
+	return session.ListDir(g.localPath(r.URL.Query().Get("path")))
+}
+
+// put はこの側の path を、相手側の dir に送る（左から右へのドラッグ）。
+func (g *guiServer) put(r *http.Request) (any, error) {
+	q := r.URL.Query()
+	src, dest := g.localPath(q.Get("path")), q.Get("dir")
+	if dest == "" {
+		return nil, errors.New("送り先がありません")
+	}
+	if _, err := os.Stat(src); err != nil {
+		return nil, err
+	}
+	c, err := g.dial()
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	rr, err := session.Send(c, src, dest, q.Get("force") == "1", nil)
+	if err != nil {
+		return nil, err
+	}
+	return itemResult{Name: filepath.Base(src), OK: true, Msg: fmt.Sprintf("送りました → 相手側 %s（%s）", rr.Path, rr.Stats)}, nil
+}
+
+// get は相手側の path を、この側の dir（省略時は localDir）に受け取る（右から左へのドラッグ）。
 func (g *guiServer) get(r *http.Request) (any, error) {
 	q := r.URL.Query()
 	c, err := g.dial()
@@ -350,7 +407,7 @@ func (g *guiServer) get(r *http.Request) (any, error) {
 		return nil, err
 	}
 	defer c.Close()
-	rr, err := session.Get(c, q.Get("path"), g.localDir, q.Get("force") == "1", nil)
+	rr, err := session.Get(c, q.Get("path"), g.localPath(q.Get("dir")), q.Get("force") == "1", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -440,7 +497,7 @@ func (g *guiServer) downloadHandler(w http.ResponseWriter, r *http.Request) {
 
 // openWindow は url を Edge か Chrome のアプリモードのウィンドウで開く。なければ既定のブラウザーで開く。
 func openWindow(u string) bool {
-	app := []string{"--app=" + u, "--window-size=960,680"}
+	app := []string{"--app=" + u, "--window-size=1280,760"}
 	var browsers [][]string
 	switch runtime.GOOS {
 	case "windows":

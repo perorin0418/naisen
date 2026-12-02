@@ -213,11 +213,24 @@ func (s *Session) execGet(f *proto.Frame, st *stream) *proto.Frame {
 // execList はこの側のディレクトリの一覧を返す（相手の gui の表示用。表示が多くなるのでログは出さない）。
 func (s *Session) execList(f *proto.Frame) *proto.Frame {
 	dir := s.resolve(f.Path)
-	ents, err := os.ReadDir(dir)
+	l, err := ListDir(dir)
 	if err != nil {
 		return &proto.Frame{Err: err.Error()}
 	}
-	l := proto.Listing{Path: dir, Parent: filepath.Dir(dir), Sep: string(filepath.Separator), Entries: []proto.Entry{}}
+	b, err := json.Marshal(l)
+	if err != nil {
+		return &proto.Frame{Err: err.Error()}
+	}
+	return &proto.Frame{Path: dir, Msg: string(b)}
+}
+
+// ListDir はこの側のディレクトリ dir（絶対パス）の一覧を作る。フォルダーが先、名前の順に並べる。
+func ListDir(dir string) (*proto.Listing, error) {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	l := &proto.Listing{Path: dir, Parent: filepath.Dir(dir), Sep: string(filepath.Separator), Entries: []proto.Entry{}}
 	for _, e := range ents {
 		info, err := e.Info()
 		if err != nil {
@@ -242,9 +255,5 @@ func (s *Session) execList(f *proto.Frame) *proto.Frame {
 		}
 		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
 	})
-	b, err := json.Marshal(l)
-	if err != nil {
-		return &proto.Frame{Err: err.Error()}
-	}
-	return &proto.Frame{Path: dir, Msg: string(b)}
+	return l, nil
 }
