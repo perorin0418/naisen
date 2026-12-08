@@ -22,19 +22,6 @@ import (
 	"github.com/perorin0418/naisen/internal/proto"
 )
 
-// stream は1つの依頼に届いたフレームを渡す口。
-type stream struct {
-	ch   chan *proto.Frame
-	done chan struct{} // 受け取り側が使い終わったら閉じる
-	once sync.Once
-}
-
-func newStream() *stream {
-	return &stream{ch: make(chan *proto.Frame, 64), done: make(chan struct{})}
-}
-
-func (st *stream) finish() { st.once.Do(func() { close(st.done) }) }
-
 // Session は1回の通話。
 type Session struct {
 	Local  proto.Hello
@@ -122,7 +109,7 @@ func (s *Session) Run() {
 			if s.mine(f.ID) {
 				continue
 			}
-			st := newStream()
+			st := s.newStream(f.ID)
 			s.mu.Lock()
 			s.execs[f.ID] = st
 			s.mu.Unlock()
@@ -139,10 +126,15 @@ func (s *Session) Run() {
 			if st == nil {
 				continue // 終わった依頼の残り
 			}
-			select {
-			case st.ch <- f:
-			case <-st.done:
+			// ここでは待たない（flow.go）
+			switch f.Type {
+			case proto.TWindow:
+				st.out.Grant(f.Win)
+				continue
+			case proto.TCancel:
+				st.out.Abort() // 送る枠を待っている処理を、すぐに止める
 			}
+			st.push(f)
 		}
 	}
 }
@@ -152,10 +144,10 @@ func (s *Session) shutdown() {
 	s.mu.Lock()
 	s.closed = true
 	for _, st := range s.clients {
-		close(st.ch)
+		st.close()
 	}
 	for _, st := range s.execs {
-		close(st.ch)
+		st.close()
 	}
 	s.clients, s.execs = map[uint32]*stream{}, map[uint32]*stream{}
 	s.mu.Unlock()
@@ -170,7 +162,7 @@ func (s *Session) openClient() (uint32, *stream, error) {
 	}
 	id := s.nextID
 	s.nextID += 2
-	st := newStream()
+	st := s.newStream(id)
 	s.clients[id] = st
 	return id, st, nil
 }
@@ -243,7 +235,7 @@ func (s *Session) ServeClient(c net.Conn, f *proto.Frame) {
 		s.Hangup()
 		reply(&proto.Frame{})
 		return
-	case proto.OpRun, proto.OpPut, proto.OpGet, proto.OpList:
+	case proto.OpRun, proto.OpPut, proto.OpGet, proto.OpList, proto.OpTCP:
 	default:
 		reply(&proto.Frame{Err: "知らない依頼です: " + f.Op})
 		return
@@ -261,8 +253,13 @@ func (s *Session) ServeClient(c net.Conn, f *proto.Frame) {
 	}
 
 	finished := make(chan struct{})
-	// 依頼した側 → 相手
+	// 依頼した側 → 相手。依頼した側からのフレームは待たずに読み続け（取り消しを止めないため）、
+	// データは列に積んで、別のゴルーチンが相手の枠の範囲で送る。依頼した側は proto.Window の枠で始め、
+	// 相手に送り終えた分を TWindow で返す（client.go）。
+	up := newFifo()
+	defer up.stop()
 	go func() {
+		defer up.close()
 		for {
 			g, err := fc.Read()
 			if err != nil {
@@ -270,13 +267,39 @@ func (s *Session) ServeClient(c net.Conn, f *proto.Frame) {
 				case <-finished:
 				default:
 					// 依頼した側が途中でいなくなったので取り消す
+					st.out.Abort()
 					_ = s.peer.Write(&proto.Frame{Type: proto.TCancel, ID: id})
 				}
 				return
 			}
 			switch g.Type {
-			case proto.TStdin, proto.TStdinEOF, proto.TTar, proto.TTarEOF, proto.TCancel:
-				_ = s.peer.Write(&proto.Frame{Type: g.Type, ID: id, Data: g.Data})
+			case proto.TCancel:
+				st.out.Abort() // 枠を待っているデータは捨てる
+				_ = s.peer.Write(&proto.Frame{Type: proto.TCancel, ID: id})
+			case proto.TStdin, proto.TTar, proto.TData, proto.TStdinEOF, proto.TTarEOF, proto.TDataEOF:
+				up.push(g)
+			}
+		}
+	}()
+	go func() {
+		toClient := &proto.Acker{C: fc}
+		w := s.writer(st, "")
+		for {
+			var g *proto.Frame
+			select {
+			case g = <-up.ch:
+			case <-up.done:
+				return
+			}
+			if g == nil {
+				return // 依頼した側との接続が終わった
+			}
+			if proto.IsData(g.Type) {
+				w.Type = g.Type
+				_, _ = w.Write(g.Data) // 相手が受け取れなくなった（依頼が終わった・取り消した）ら捨てる
+				toClient.Ack(len(g.Data))
+			} else {
+				_ = s.peer.Write(&proto.Frame{Type: g.Type, ID: id})
 			}
 		}
 	}()
@@ -291,6 +314,9 @@ func (s *Session) ServeClient(c net.Conn, f *proto.Frame) {
 		if err := fc.Write(g); err != nil {
 			_ = s.peer.Write(&proto.Frame{Type: proto.TCancel, ID: id})
 			break
+		}
+		if proto.IsData(g.Type) {
+			st.in.Ack(len(g.Data)) // 依頼した側に渡し終えた
 		}
 		if g.Type == proto.TResult {
 			break

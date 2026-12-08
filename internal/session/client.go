@@ -14,6 +14,7 @@ import (
 // ここの関数は、依頼する側（単発コマンドと対話プロンプト）が使う。
 // c は通話中のプロセス（制御ソケット、または net.Pipe）への接続。
 // cancel に値が届くと、相手に取り消しを送る（Ctrl-C）。
+// データ（標準入力・tar・TCP）は proto.Window の枠の範囲で送り、通話中のプロセスが返す TWindow で枠を増やす（flow.go）。
 
 func watchCancel(fc *proto.Conn, cancel <-chan struct{}, onCancel func()) (stop func()) {
 	done := make(chan struct{})
@@ -45,9 +46,11 @@ func Run(c net.Conn, cmdline, dir string, stdin io.Reader, stdout, stderr io.Wri
 	}
 	stop := watchCancel(fc, cancel, nil)
 	defer stop()
+	cr := proto.NewCredit(proto.Window)
+	defer cr.Abort()
 	if stdin != nil {
 		go func() {
-			_, _ = io.Copy(&proto.DataWriter{C: fc, Type: proto.TStdin}, stdin)
+			_, _ = io.Copy(&proto.DataWriter{C: fc, Type: proto.TStdin, Credit: cr}, stdin)
 			_ = fc.Write(&proto.Frame{Type: proto.TStdinEOF})
 		}()
 	} else {
@@ -59,6 +62,8 @@ func Run(c net.Conn, cmdline, dir string, stdin io.Reader, stdout, stderr io.Wri
 			return 255, lost(err)
 		}
 		switch f.Type {
+		case proto.TWindow:
+			cr.Grant(f.Win)
 		case proto.TStdout:
 			_, _ = stdout.Write(f.Data)
 		case proto.TStderr:
@@ -84,8 +89,9 @@ func Send(c net.Conn, local, remote string, force bool, cancel <-chan struct{}) 
 	if err := fc.Write(&proto.Frame{Type: proto.TOpen, Op: proto.OpPut, Path: remote, Force: force}); err != nil {
 		return Result{}, lost(err)
 	}
-	cw := &cancelWriter{w: &proto.DataWriter{C: fc, Type: proto.TTar}}
-	stop := watchCancel(fc, cancel, func() { cw.canceled.Store(true) })
+	cr := proto.NewCredit(proto.Window)
+	cw := &cancelWriter{w: &proto.DataWriter{C: fc, Type: proto.TTar, Credit: cr}}
+	stop := watchCancel(fc, cancel, func() { cw.canceled.Store(true); cr.Abort() })
 	defer stop()
 	packErr := make(chan error, 1)
 	go func() {
@@ -107,11 +113,16 @@ func Send(c net.Conn, local, remote string, force bool, cancel <-chan struct{}) 
 		if err != nil {
 			return Result{}, lost(err)
 		}
+		if f.Type == proto.TWindow {
+			cr.Grant(f.Win)
+			continue
+		}
 		if f.Type != proto.TResult {
 			continue
 		}
 		// 相手側が先に失敗したとき（すでにあるなど）は、まとめるのをやめる
 		cw.canceled.Store(true)
+		cr.Abort()
 		perr := <-packErr
 		if perr != nil && !errors.Is(perr, errCanceled) && (f.Err == "" || f.Err == errCanceled.Error()) {
 			return Result{}, perr // この側で読めなかった
@@ -176,6 +187,59 @@ func Get(c net.Conn, remote, local string, force bool, cancel <-chan struct{}) (
 				return Result{}, r.err
 			}
 			return Result{Path: r.path, Stats: r.stats.String()}, nil
+		}
+	}
+}
+
+// Forward は conn（この側で受け付けた TCP の接続）を、相手側から target（host:port）につないだ接続と中継する。
+// 両方向が終わる（または相手側でつなげない・切れる）と戻る。conn は呼び出し側が閉じる。
+func Forward(c net.Conn, conn net.Conn, target string) error {
+	fc := proto.NewConn(c)
+	if err := fc.Write(&proto.Frame{Type: proto.TOpen, Op: proto.OpTCP, Path: target}); err != nil {
+		return lost(err)
+	}
+	cr := proto.NewCredit(proto.Window)
+	defer cr.Abort()
+	done := make(chan struct{})
+	defer close(done)
+	// conn → 相手
+	go func() {
+		_, err := io.Copy(&proto.DataWriter{C: fc, Type: proto.TData, Credit: cr}, conn)
+		select {
+		case <-done:
+			return
+		default:
+		}
+		if err == nil {
+			_ = fc.Write(&proto.Frame{Type: proto.TDataEOF})
+		} else {
+			_ = fc.Write(&proto.Frame{Type: proto.TCancel})
+		}
+	}()
+	// 相手 → conn
+	writeOK := true
+	for {
+		f, err := fc.Read()
+		if err != nil {
+			return lost(err)
+		}
+		switch f.Type {
+		case proto.TWindow:
+			cr.Grant(f.Win)
+		case proto.TData:
+			if writeOK {
+				if _, err := conn.Write(f.Data); err != nil {
+					writeOK = false
+					_ = fc.Write(&proto.Frame{Type: proto.TCancel})
+				}
+			}
+		case proto.TDataEOF:
+			closeWrite(conn)
+		case proto.TResult:
+			if f.Err != "" {
+				return errors.New(f.Err)
+			}
+			return nil
 		}
 	}
 }

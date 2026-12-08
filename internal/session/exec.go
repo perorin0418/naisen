@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,7 +19,7 @@ import (
 	"github.com/perorin0418/naisen/internal/xfer"
 )
 
-var errCanceled = errors.New("取り消しました")
+var errCanceled = proto.ErrCanceled
 
 // handle は相手から来た依頼を1つ処理し、結果を返す。
 func (s *Session) handle(f *proto.Frame, st *stream) {
@@ -33,6 +34,8 @@ func (s *Session) handle(f *proto.Frame, st *stream) {
 		res = s.execGet(f, st)
 	case proto.OpList:
 		res = s.execList(f)
+	case proto.OpTCP:
+		res = s.execTCP(f, st)
 	default:
 		res = &proto.Frame{Err: "知らない依頼です: " + f.Op}
 	}
@@ -48,8 +51,8 @@ func (s *Session) execRun(f *proto.Frame, st *stream) *proto.Frame {
 	defer cancel()
 	cmd := shellCommand(ctx, f.Cmd)
 	cmd.Dir = dir
-	stdout, flushOut := outputWriter(&proto.DataWriter{C: s.peer, Type: proto.TStdout, ID: f.ID})
-	stderr, flushErr := outputWriter(&proto.DataWriter{C: s.peer, Type: proto.TStderr, ID: f.ID})
+	stdout, flushOut := outputWriter(s.writer(st, proto.TStdout))
+	stderr, flushErr := outputWriter(s.writer(st, proto.TStderr))
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	// コマンドが終わったあと、子プロセスが出力を握ったままでも待ち続けない
 	cmd.WaitDelay = 3 * time.Second
@@ -63,7 +66,9 @@ func (s *Session) execRun(f *proto.Frame, st *stream) *proto.Frame {
 	waitCh := make(chan error, 1)
 	go func() { waitCh <- cmd.Wait() }()
 
-	stdinCh := make(chan []byte, 64)
+	// 標準入力は別のゴルーチンが書く。コマンドが読まなくても、ここ（取り消し・終了を見る処理）は止まらない。
+	// 書き終えた分だけ相手に返すので、読まれない分は相手側で待つ。
+	stdinCh := make(chan []byte)
 	go func() {
 		for d := range stdinCh {
 			if d == nil {
@@ -71,14 +76,23 @@ func (s *Session) execRun(f *proto.Frame, st *stream) *proto.Frame {
 				continue
 			}
 			_, _ = stdin.Write(d)
+			st.in.Ack(len(d))
 		}
 	}()
 	defer close(stdinCh)
 
+	var pending [][]byte // 標準入力に書く順（nil は終わり）
 	ch := st.ch
 	canceled := false
 	for {
+		var in chan []byte
+		var next []byte
+		if len(pending) > 0 {
+			in, next = stdinCh, pending[0]
+		}
 		select {
+		case in <- next:
+			pending = pending[1:]
 		case err := <-waitCh:
 			flushOut()
 			flushErr()
@@ -95,9 +109,11 @@ func (s *Session) execRun(f *proto.Frame, st *stream) *proto.Frame {
 			}
 			switch g.Type {
 			case proto.TStdin:
-				stdinCh <- g.Data
+				if len(g.Data) > 0 {
+					pending = append(pending, g.Data)
+				}
 			case proto.TStdinEOF:
-				stdinCh <- nil
+				pending = append(pending, nil)
 			}
 		}
 	}
@@ -148,6 +164,7 @@ func (s *Session) execPut(f *proto.Frame, st *stream) *proto.Frame {
 		switch g.Type {
 		case proto.TTar:
 			_, _ = pw.Write(g.Data) // 展開が失敗していれば捨てる
+			st.in.Ack(len(g.Data))
 		case proto.TTarEOF:
 			pw.Close()
 			r := <-resCh
@@ -178,7 +195,7 @@ func (c *cancelWriter) Write(p []byte) (int, error) {
 func (s *Session) execGet(f *proto.Frame, st *stream) *proto.Frame {
 	src := s.resolve(f.Path)
 	s.logf("← 相手にファイルを渡します: %s", src)
-	cw := &cancelWriter{w: &proto.DataWriter{C: s.peer, Type: proto.TTar, ID: f.ID}}
+	cw := &cancelWriter{w: s.writer(st, proto.TTar)}
 	stop := make(chan struct{})
 	defer close(stop)
 	go func() {
@@ -208,6 +225,97 @@ func (s *Session) execGet(f *proto.Frame, st *stream) *proto.Frame {
 	}
 	s.logf("← 渡しました: %s（%s）", src, stats)
 	return &proto.Frame{Path: src, Msg: stats.String()}
+}
+
+// execTCP は相手に頼まれた宛先（f.Path の host:port）に TCP でつなぎ、相手との間でデータを中継する（forward）。
+func (s *Session) execTCP(f *proto.Frame, st *stream) *proto.Frame {
+	s.logf("← 相手が TCP を転送: %s", f.Path)
+	conn, err := net.DialTimeout("tcp", f.Path, 10*time.Second)
+	if err != nil {
+		s.logf("← つなげませんでした: %v", err)
+		return &proto.Frame{Err: "つなげません: " + err.Error()}
+	}
+	defer conn.Close()
+	// 取り消されたら、書き込み中でもすぐに切る
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() {
+		select {
+		case <-st.out.Done():
+			conn.Close()
+		case <-stop:
+		}
+	}()
+	return relayTCP(conn, st.ch, s.writer(st, proto.TData),
+		func() error { return s.peer.Write(&proto.Frame{Type: proto.TDataEOF, ID: st.id}) },
+		st.in.Ack)
+}
+
+// relayTCP は conn と相手（フレーム）の間で、両方向にデータを中継する。
+// in は相手から届いたフレーム、out は相手にデータを送る先、eof は送る向きの終わりを相手に伝える関数、
+// ack は相手から届いたデータを conn に書き終えたときに呼ぶ関数（nil なら呼ばない）。
+// 両方向が終わる（相手から TDataEOF が届き、conn から EOF を読む）と戻る。結果は TResult にする内容。
+func relayTCP(conn net.Conn, in <-chan *proto.Frame, out io.Writer, eof func() error, ack func(int)) *proto.Frame {
+	readDone := make(chan error, 1)
+	go func() {
+		buf := make([]byte, proto.ChunkSize)
+		for {
+			n, err := conn.Read(buf)
+			if n > 0 {
+				if _, werr := out.Write(buf[:n]); werr != nil {
+					readDone <- werr
+					return
+				}
+			}
+			if err != nil {
+				if errors.Is(err, io.EOF) {
+					err = eof()
+				}
+				readDone <- err
+				return
+			}
+		}
+	}()
+	readOpen, writeOpen := true, true
+	for readOpen || writeOpen {
+		select {
+		case err := <-readDone:
+			readDone = nil
+			readOpen = false
+			if err != nil {
+				if errors.Is(err, errCanceled) {
+					return &proto.Frame{Err: errCanceled.Error()}
+				}
+				return &proto.Frame{Err: "接続が切れました: " + err.Error()}
+			}
+		case g, ok := <-in:
+			if !ok || g.Type == proto.TCancel {
+				return &proto.Frame{Err: errCanceled.Error()}
+			}
+			switch g.Type {
+			case proto.TData:
+				if writeOpen {
+					if _, err := conn.Write(g.Data); err != nil {
+						return &proto.Frame{Err: "送れません: " + err.Error()}
+					}
+				}
+				if ack != nil {
+					ack(len(g.Data))
+				}
+			case proto.TDataEOF:
+				writeOpen = false
+				closeWrite(conn)
+			}
+		}
+	}
+	return &proto.Frame{}
+}
+
+// closeWrite は conn の送る向きだけを閉じる（TCP の片側の切断）。できなければ何もしない。
+func closeWrite(conn net.Conn) {
+	if cw, ok := conn.(interface{ CloseWrite() error }); ok {
+		_ = cw.CloseWrite()
+	}
 }
 
 // execList はこの側のディレクトリの一覧を返す（相手の gui の表示用。表示が多くなるのでログは出さない）。

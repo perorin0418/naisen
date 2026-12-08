@@ -15,7 +15,8 @@ import (
 )
 
 // Version は通信の版。発信側と受信側で違えば通話しない。
-const Version = 2
+// 3: 依頼ごとの流量制御（TWindow）と TCP の転送（OpTCP）を足した。
+const Version = 3
 
 // 番号とポート。番号 n の電話は TCP の BasePort+n で待ち受ける。
 const (
@@ -39,9 +40,27 @@ const (
 	TStderr   = "stderr"    // run: 標準エラー出力のデータ
 	TTar      = "tar"       // send/get: tar 形式のデータ
 	TTarEOF   = "tar-eof"   // send/get: tar の終わり
+	TData     = "data"      // tcp: 転送するデータ（どちら向きも）
+	TDataEOF  = "data-eof"  // tcp: 送る向きの終わり（TCP の片側の切断）
 	TCancel   = "cancel"    // 依頼の取り消し（Ctrl-C）
 	TResult   = "result"    // 依頼の結果（これで依頼が終わる）
+	TWindow   = "window"    // 流量制御: 受け取って処理した量（Win バイト）を相手に知らせ、その分だけ追加で送ってよいとする
 )
+
+// Window は1つの依頼の1つの向きで、受け手の返事を待たずに送ってよいデータの量（バイト）。
+// 依頼の開始時に、両方の向きでこの量を持つ。データのフレーム（TStdin・TStdout・TStderr・TTar・TData）の
+// 中身だけを数え、それ以外のフレームは数えない。受け手は処理した量を TWindow で返す。
+// 受け手が遅い依頼があっても、ほかの依頼のフレームの受け取りが止まらないようにするためのもの。
+const Window = 1 << 20
+
+// IsData は、流量制御で数えるデータのフレームかを返す。
+func IsData(typ string) bool {
+	switch typ {
+	case TStdin, TStdout, TStderr, TTar, TData:
+		return true
+	}
+	return false
+}
 
 // 依頼の種類（Op）。
 const (
@@ -49,6 +68,7 @@ const (
 	OpPut    = "put"    // 相手側にファイルを置く（send）
 	OpGet    = "get"    // 相手側のファイルを受け取る（get）
 	OpList   = "ls"     // 相手側のディレクトリの一覧（gui で使う。結果は Msg に JSON）
+	OpTCP    = "tcp"    // 相手側から Path（host:port）に TCP でつなぎ、TData で中継する（forward）
 	OpStatus = "status" // 制御ソケットだけ: 通話の状態
 	OpHangup = "hangup" // 制御ソケットだけ: 電話を切る
 )
@@ -107,6 +127,7 @@ type Frame struct {
 	Code  int    `json:"code,omitempty"`
 	Err   string `json:"err,omitempty"`
 	Msg   string `json:"msg,omitempty"`
+	Win   int    `json:"win,omitempty"` // TWindow: 追加で送ってよい量（バイト）
 	Hello *Hello `json:"hello,omitempty"`
 
 	Data []byte `json:"-"`
@@ -180,16 +201,24 @@ func (c *Conn) Read() (*Frame, error) {
 }
 
 // DataWriter は書かれたデータを、種類 typ のフレームに分けて送る io.Writer。
+// Credit があれば、その枠の範囲で送る（枠がなければ増えるまで待つ）。
 type DataWriter struct {
-	C    *Conn
-	Type string
-	ID   uint32
+	C      *Conn
+	Type   string
+	ID     uint32
+	Credit *Credit
 }
 
 func (w *DataWriter) Write(p []byte) (int, error) {
 	n := 0
 	for len(p) > 0 {
 		k := min(len(p), ChunkSize)
+		if w.Credit != nil {
+			var err error
+			if k, err = w.Credit.Take(k); err != nil {
+				return n, err
+			}
+		}
 		d := make([]byte, k)
 		copy(d, p[:k])
 		if err := w.C.Write(&Frame{Type: w.Type, ID: w.ID, Data: d}); err != nil {
