@@ -75,18 +75,25 @@ const (
 
 // Hello は発信側・受信側の情報。
 type Hello struct {
-	Version int    `json:"version"`
-	Number  int    `json:"number,omitempty"` // 電話の番号
-	Probe   bool   `json:"probe,omitempty"`  // 問い合わせだけ（電話帳）。着信にしない
-	Busy    bool   `json:"busy,omitempty"`   // 問い合わせの答え: 通話中（または呼び出し中）
-	Auto    bool   `json:"auto,omitempty"`   // 問い合わせの答え: 自動で取る内線
-	Addr    string `json:"addr,omitempty"`   // 電話帳の表示用: 見つけたアドレス（通信では使わない）
-	Host    string `json:"host"`
-	User    string `json:"user"`
-	Cwd     string `json:"cwd"`
-	Profile string `json:"profile,omitempty"` // koya のプロファイル（KOYA_PROFILE）
-	Code    string `json:"code,omitempty"`    // 確認コード（発信側が作り、両方の画面に出す）
-	OS      string `json:"os"`
+	Version int     `json:"version"`
+	Number  int     `json:"number,omitempty"` // 電話の番号
+	Probe   bool    `json:"probe,omitempty"`  // 問い合わせだけ（電話帳）。着信にしない
+	Busy    bool    `json:"busy,omitempty"`   // 問い合わせの答え: 通話中（または呼び出し中）
+	Auto    bool    `json:"auto,omitempty"`   // 問い合わせの答え: 自動で取る内線
+	Addr    string  `json:"addr,omitempty"`   // 電話帳の表示用: 見つけたアドレス（通信では使わない）
+	Host    string  `json:"host"`
+	User    string  `json:"user"`
+	Cwd     string  `json:"cwd"`
+	Profile string  `json:"profile,omitempty"` // koya のプロファイル（KOYA_PROFILE）
+	Code    string  `json:"code,omitempty"`    // 確認コード（発信側が作り、両方の画面に出す）
+	OS      string  `json:"os"`
+	Limits  *Limits `json:"limits,omitempty"` // 相手に許すこと（nil なら何でも許す。表示用で、確かめるのは許す側）
+}
+
+// Limits は、この側が相手に許すこと（naisen・naisen call の --allow・--allow-cmd）。
+type Limits struct {
+	Ops  []string `json:"ops"`            // 許す依頼の種類（run・send・get・forward）。null なら限らない。[] なら何も許さない
+	Cmds []string `json:"cmds,omitempty"` // run で許すコマンド（「git log」のようにコマンド名と続く語）。空なら限らない
 }
 
 // LineInfo はこのマシンの1つの電話の状態（制御ソケットの status の結果。Msg に JSON で入れる）。

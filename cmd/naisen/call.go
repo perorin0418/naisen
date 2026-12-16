@@ -215,8 +215,14 @@ func mergePhones(tcp, udp []*proto.Hello) []*proto.Hello {
 }
 
 func cmdCall(args []string) int {
-	fs, ok := parseFlags("call", args, func(fs *flag.FlagSet) {})
+	var policy func() (*session.Policy, error)
+	fs, ok := parseFlags("call", args, func(fs *flag.FlagSet) { policy = allowFlags(fs) })
 	if !ok {
+		return 2
+	}
+	pol, err := policy()
+	if err != nil {
+		errorf("%v", err)
 		return 2
 	}
 	rest := fs.Args()
@@ -278,6 +284,10 @@ func cmdCall(args []string) int {
 	local := session.LocalHello()
 	local.Number = me
 	local.Code = randomCode()
+	local.Limits = pol.Limits()
+	if pol != nil {
+		logf("相手がこちらでできること: %s", session.DescribeLimits(local.Limits))
+	}
 
 	type result struct {
 		fc     *proto.Conn
@@ -323,7 +333,7 @@ func cmdCall(args []string) int {
 		return 1
 	}
 	r.remote.Number = num
-	talk(r.fc, local, *r.remote, true, in, line)
+	talk(r.fc, local, *r.remote, true, in, line, pol)
 	return 0
 }
 
