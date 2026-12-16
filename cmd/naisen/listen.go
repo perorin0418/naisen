@@ -27,11 +27,17 @@ func cmdListen(args []string) int {
 	number := fs.Int("number", 0, "")
 	once := fs.Bool("once", false, "")
 	auto := fs.Bool("auto", false, "")
+	policy := allowFlags(fs)
 	if err := fs.Parse(args); err != nil || fs.NArg() > 0 {
 		if err == nil {
 			err = fmt.Errorf("知らないコマンドです: %s", fs.Arg(0))
 		}
 		errorf("%v（naisen help で使い方を表示します）", err)
+		return 2
+	}
+	pol, err := policy()
+	if err != nil {
+		errorf("%v", err)
 		return 2
 	}
 	if *number != 0 && (*number < proto.MinNumber || *number > proto.MaxNumber) {
@@ -64,6 +70,7 @@ func cmdListen(args []string) int {
 	local := session.LocalHello()
 	local.Number = n
 	local.Auto = *auto
+	local.Limits = pol.Limits()
 
 	// 着信は、ここで待っているときだけ受け取る。通話中（や返事を待っている間）に来た着信は話し中で断る。
 	// 問い合わせ（電話帳）には、いつでも答える。
@@ -113,6 +120,9 @@ func cmdListen(args []string) int {
 	} else {
 		logf("koya の中から naisen call %d でかけられます", n)
 	}
+	if pol != nil {
+		logf("相手がこちらでできること: %s", session.DescribeLimits(local.Limits))
+	}
 	for {
 		select {
 		case <-in.sig:
@@ -129,12 +139,12 @@ func cmdListen(args []string) int {
 				if *auto {
 					return autoAccept(h)
 				}
-				return askAccept(in, h, gone)
+				return askAccept(in, h, gone, pol)
 			})
 			if err != nil {
 				logf("%v", err)
 			} else {
-				talk(fc, local, *inc.h, false, in, line)
+				talk(fc, local, *inc.h, false, in, line, pol)
 			}
 			busy.Store(false)
 			if err == nil && *once {
@@ -192,13 +202,20 @@ func inContainer() bool {
 }
 
 // askAccept は着信を受けるかを画面でたずねる。
-func askAccept(in *input, h *proto.Hello, gone <-chan struct{}) (bool, string) {
+func askAccept(in *input, h *proto.Hello, gone <-chan struct{}, pol *session.Policy) (bool, string) {
 	fmt.Fprintf(os.Stderr, "\n着信: %s@%s（番号 %d、%s", h.User, h.Host, h.Number, h.OS)
 	if h.Profile != "" {
 		fmt.Fprintf(os.Stderr, "、koya プロファイル %s", h.Profile)
 	}
 	fmt.Fprintf(os.Stderr, "）\n  作業ディレクトリ: %s\n  確認コード: %s（発信側の画面と同じか確かめてください）\n", h.Cwd, h.Code)
-	fmt.Fprintf(os.Stderr, "受けると、相手はこのマシンで %s の権限でコマンドを実行し、ファイルを読み書きできます。\n", session.LocalHello().User)
+	if h.Limits != nil {
+		fmt.Fprintf(os.Stderr, "  こちらが相手でできること: %s\n", session.DescribeLimits(h.Limits))
+	}
+	if pol == nil {
+		fmt.Fprintf(os.Stderr, "受けると、相手はこのマシンで %s の権限でコマンドを実行し、ファイルを読み書きできます。\n", session.LocalHello().User)
+	} else {
+		fmt.Fprintf(os.Stderr, "受けると、相手はこのマシンで %s の権限で、次のことができます: %s\n", session.LocalHello().User, session.DescribeLimits(pol.Limits()))
+	}
 	fmt.Fprint(os.Stderr, "受けますか？ [y/N]: ")
 	timer := time.NewTimer(session.RingTimeout)
 	defer timer.Stop()
@@ -230,12 +247,16 @@ func askAccept(in *input, h *proto.Hello, gone <-chan struct{}) (bool, string) {
 }
 
 // talk は通話を始め、終わるまで対話プロンプト（または待機）を続ける。
-func talk(fc *proto.Conn, local, remote proto.Hello, caller bool, in *input, line *session.Line) {
+func talk(fc *proto.Conn, local, remote proto.Hello, caller bool, in *input, line *session.Line, pol *session.Policy) {
 	s := session.New(fc, local, remote, caller, os.Stderr)
+	s.Policy = pol
 	line.SetSession(s)
 	defer line.SetSession(nil)
 	go s.Run()
 	logf("番号 %d と通話を始めました（相手: %s@%s、作業ディレクトリ %s）", remote.Number, remote.User, remote.Host, remote.Cwd)
+	if remote.Limits != nil {
+		logf("こちらが相手でできること: %s", session.DescribeLimits(remote.Limits))
+	}
 	if in.lines != nil {
 		logf("help で使い方を表示します。別の端末からも naisen run・send・get・gui が使えます")
 		repl(s, in, line.Number)

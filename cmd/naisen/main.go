@@ -19,12 +19,15 @@ const usage = `naisen - koya の中と外で、ファイルとコマンドをや
   naisen [--number N] [--bind ADDR] [--once]   内線を起動して着信を待つ（起動すると自分の番号が出る）
   naisen --auto [--number N] ...               自動で取る内線を起動する（koya の中で起動しておき、ホストからかける）
   naisen call [番号][@ホスト]                   その番号に電話をかける（番号を省くと、待っている内線を探す）
+  （naisen・naisen call に --allow LIST・--allow-cmd CMD を付けると、相手がこちらでできることを限れる。
+    例: naisen --allow run,get --allow-cmd 'git status' --allow-cmd make。詳しくは naisen help listen）
   naisen list [--local] [@ホスト]               ネットワークで待っている内線の一覧（電話帳）
 
 通話中に、どちらの側でも別の端末から使えるコマンド（対話プロンプトでも同じ名前で使えます）:
   naisen run [--line N] [-C DIR] [-n] [--] COMMAND...   相手側でコマンドを実行する
   naisen send [--line N] [-f] LOCAL [REMOTE]            こちらのファイル・ディレクトリを相手側に送る
   naisen get [--line N] [-f] REMOTE [LOCAL]             相手側のファイル・ディレクトリを受け取る
+  naisen ls [--line N] [--json] [REMOTE]                相手側のディレクトリの中身を表示する
   naisen gui [--line N] [--dir DIR] [--no-open]         ドラッグ&ドロップでファイルをやり取りするウィンドウを開く
   naisen status [--line N]                              このマシンの電話の状態を表示する
   naisen hangup [--line N]                              電話を切る
@@ -57,7 +60,7 @@ const usage = `naisen - koya の中と外で、ファイルとコマンドをや
   NAISEN_SOCK_DIR  制御ソケットを置くディレクトリ（電話と単発コマンドの間で使う）
 `
 
-const listenUsage = `使い方: naisen [--number N] [--bind ADDR] [--once] [--auto]
+const listenUsage = `使い方: naisen [--number N] [--bind ADDR] [--once] [--auto] [--allow LIST] [--allow-cmd CMD]...
 
 電話を起動して着信を待ちます。起動すると「あなたの番号は 1 です」のように自分の番号が出ます。
 番号は、このマシンで空いている最小の番号（1〜49）です。番号 N の電話は TCP の 7650+N で待ち受けます。
@@ -76,9 +79,9 @@ const listenUsage = `使い方: naisen [--number N] [--bind ADDR] [--once] [--au
                （ホストから届くように、コンテナを作るときにポート 7650+番号 を公開しておく。koya なら
                -p 127.0.0.1:7661:7661 のように。番号はホストの内線とぶつからないよう --number 11 などで決めておくとよい）。
                このポートに届く誰からの着信も確かめずに受けるので、届く範囲が限られているときだけ使う
-`
+` + allowHelp
 
-const callUsage = `使い方: naisen call [番号][@ホスト]
+const callUsage = `使い方: naisen call [--allow LIST] [--allow-cmd CMD]... [番号][@ホスト]
 
 その番号の電話にかけます。相手が受けると通話が始まり、対話プロンプト（naisen(番号)>）になります。
 番号を省くと、ホストで待っている電話を探して、空いている電話が1つならそこにかけます。
@@ -95,7 +98,7 @@ const callUsage = `使い方: naisen call [番号][@ホスト]
 かける側の電話にも、このマシンで空いている番号が付きます（単発コマンドや gui の --line で使います）。
 標準入力が端末でないとき（バックグラウンドで動かすときなど）は、対話プロンプトを出さずに通話だけを続けます。
 その間は別の端末から naisen run・send・get・gui が使えます。naisen hangup か Ctrl-C で切ります。
-`
+` + allowHelp
 
 const listUsage = `使い方: naisen list [--local] [@ホスト]
 
@@ -161,7 +164,7 @@ const hangupUsage = `使い方: naisen hangup [--line N]
 
 var helps = map[string]string{
 	"listen": listenUsage, "call": callUsage, "list": listUsage, "run": runUsage, "send": sendUsage,
-	"get": getUsage, "gui": guiUsage, "forward": forwardUsage, "status": statusUsage, "hangup": hangupUsage,
+	"get": getUsage, "ls": lsUsage, "gui": guiUsage, "forward": forwardUsage, "status": statusUsage, "hangup": hangupUsage,
 	"self-update": selfUpdateUsage,
 }
 
@@ -181,6 +184,8 @@ func run(args []string) int {
 			return cmdSend(args[1:])
 		case "get":
 			return cmdGet(args[1:])
+		case "ls":
+			return cmdLs(args[1:])
 		case "gui":
 			return cmdGui(args[1:])
 		case "forward":

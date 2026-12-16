@@ -27,6 +27,8 @@ type Session struct {
 	Local  proto.Hello
 	Remote proto.Hello
 	Log    io.Writer // 相手からの依頼などを表示する先
+	// Policy は相手に許すこと（nil なら何でも許す）。Run の前に設定する。
+	Policy *Policy
 
 	peer    *proto.Conn
 	caller  bool
@@ -186,7 +188,9 @@ func (s *Session) Status() string {
 		fmt.Fprintf(&b, " koya プロファイル %s", r.Profile)
 	}
 	fmt.Fprintf(&b, "\n  相手の作業ディレクトリ: %s\n", r.Cwd)
-	fmt.Fprintf(&b, "  自分の作業ディレクトリ: %s", s.cwd)
+	fmt.Fprintf(&b, "  自分の作業ディレクトリ: %s\n", s.cwd)
+	fmt.Fprintf(&b, "  相手がこちらでできること: %s\n", DescribeLimits(s.Policy.Limits()))
+	fmt.Fprintf(&b, "  こちらが相手でできること: %s", DescribeLimits(r.Limits))
 	return b.String()
 }
 

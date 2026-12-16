@@ -25,6 +25,13 @@ var errCanceled = proto.ErrCanceled
 func (s *Session) handle(f *proto.Frame, st *stream) {
 	defer s.closeStream(s.execs, f.ID, st)
 	var res *proto.Frame
+	if err := s.Policy.check(f); err != nil {
+		s.logf("← 相手の依頼を断りました: %v", err)
+		res = &proto.Frame{Err: err.Error(), Code: 126}
+		res.Type, res.ID = proto.TResult, f.ID
+		_ = s.peer.Write(res)
+		return
+	}
 	switch f.Op {
 	case proto.OpRun:
 		res = s.execRun(f, st)
@@ -46,10 +53,20 @@ func (s *Session) handle(f *proto.Frame, st *stream) {
 // execRun は相手から頼まれたコマンドを、この側のシェルで実行する。
 func (s *Session) execRun(f *proto.Frame, st *stream) *proto.Frame {
 	dir := s.resolve(f.Dir)
+	words, err := s.Policy.command(f.Cmd)
+	if err != nil {
+		s.logf("← 相手の実行を断りました: %s（%v）", f.Cmd, err)
+		return &proto.Frame{Err: err.Error(), Code: 126}
+	}
 	s.logf("← 相手が実行: %s", f.Cmd)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	cmd := shellCommand(ctx, f.Cmd)
+	var cmd *exec.Cmd
+	if words != nil {
+		cmd = directCommand(ctx, words) // 許したコマンドだけを動かすため、シェルを通さない
+	} else {
+		cmd = shellCommand(ctx, f.Cmd)
+	}
 	cmd.Dir = dir
 	stdout, flushOut := outputWriter(s.writer(st, proto.TStdout))
 	stderr, flushErr := outputWriter(s.writer(st, proto.TStderr))

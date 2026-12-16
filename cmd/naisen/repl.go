@@ -15,6 +15,7 @@ const replHelp = `対話プロンプトのコマンド:
   run COMMAND                 相手側でコマンドを実行する（行の残りをそのまま相手のシェルに渡す）
   send [-f] LOCAL [REMOTE]    こちらのファイル・ディレクトリを相手側に送る
   get [-f] REMOTE [LOCAL]     相手側のファイル・ディレクトリを受け取る
+  ls [REMOTE]                 相手側のディレクトリの中身を表示する
   status                      通話の状態を表示する
   gui                         ドラッグ&ドロップでやり取りするウィンドウを開く（naisen gui と同じ）
   help                        この説明を表示する
@@ -75,6 +76,25 @@ func replLine(s *session.Session, in *input, line string, number int) (quit bool
 				errorf("%v", err)
 			} else if code != 0 {
 				fmt.Fprintf(os.Stderr, "（終了コード %d）\n", code)
+			}
+		})
+	case "ls":
+		args, err := splitArgs(rest)
+		if err != nil {
+			errorf("%v", err)
+			return false
+		}
+		if len(args) > 1 {
+			fmt.Fprintln(os.Stderr, "使い方: ls [REMOTE]")
+			return false
+		}
+		dir := ""
+		if len(args) == 1 {
+			dir = args[0]
+		}
+		doOp(s, in, func(c net.Conn, cancel <-chan struct{}) {
+			if err := listRemote(c, dir, false, os.Stdout); err != nil {
+				errorf("%v", err)
 			}
 		})
 	case "send", "get":

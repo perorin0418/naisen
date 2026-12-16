@@ -29,3 +29,6 @@ func shellCommand(ctx context.Context, cmdline string) *exec.Cmd {
 	}
 	return cmd
 }
+
+// prepareCommand は、シェルを通さずに実行するコマンドの準備をする（Windows では何もしない）。
+func prepareCommand(cmd *exec.Cmd) {}
