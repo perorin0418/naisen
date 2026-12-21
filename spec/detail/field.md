@@ -1,7 +1,7 @@
 ---
 format: sdh/detail@1
 derives_from:
-  - { id: STORY-0001, blob: 85550f10e911e663a9890773aa844e33b4f16c06 }
+  - { id: STORY-0001, blob: e8fab14998515e398042c1c7c6458aa59055711a }
 ---
 # 視野（field）の詳細
 
@@ -22,7 +22,7 @@ derives_from:
 
 ### コードの置き場所
 
-- 作り直し後の形で書いた。`internal/<コンテキスト>/{domain,app,infra}`（console は `app`・`ui`）と、入口の `cmd/naisen`（console の presentation）。`cmd/naisen` は各コンテキストをつなぎ合わせる場所にもなる。
+- 作り直し後の形で書いた。`internal/<コンテキスト>/{domain,app,infra}`（console は `app`・`infra`・`ui`。制御ソケット・gui の Web サーバー・ブラウザーの起動・端末からの切り離しを infra に置く）と、入口の `cmd/naisen`（console の presentation）。`cmd/naisen` は各コンテキストをつなぎ合わせる場所にもなる。
 - 今の `internal/session`・`internal/proto`・`internal/xfer` は作り直しで置き換えるので、どの対応にも入れていない（作り直しの間は未観測として出る）。
 - `scripts/**`（リリースのビルドスクリプト）を self-update に入れた理由：スクリプトが作るファイルの名前と checksums.txt の形が、self-update が取りに行く名前との約束になるため。CI は視野外なので、この約束（スクリプトが作る名前と self-update が期待する名前が一致すること）は、後の工程で受入基準にして確かめる。
 

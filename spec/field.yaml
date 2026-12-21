@@ -26,6 +26,7 @@ code:
     - { match: "internal/transport/domain/**",       context: transport,     layer: domain }
     - { match: "internal/transport/infra/**",        context: transport,     layer: infrastructure }
     - { match: "internal/console/app/**",            context: console,       layer: application }
+    - { match: "internal/console/infra/**",          context: console,       layer: infrastructure }
     - { match: "internal/console/ui/**",             context: console,       layer: presentation }
     - { match: "cmd/naisen/**",                      context: console,       layer: presentation }
     - { match: "internal/selfupdate/domain/**",      context: self-update,   layer: domain }
