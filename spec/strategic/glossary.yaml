@@ -28,7 +28,7 @@ terms:
   - term: 発信の情報
     code_name: CallInfo
     meanings:
-      - { context: line, definition: 最初の取り交わしで相手に見せる、こちらのユーザー名・ホスト名・OS・作業ディレクトリ・koya のプロファイル・番号・相手にできること・確認コード（発信側だけ） }
+      - { context: line, definition: 最初の取り交わしでお互いに相手に見せる、自分の側のユーザー名・ホスト名・OS・作業ディレクトリ・koya のプロファイル・番号・相手に許すこと。発信側は確認コードも見せる }
   - term: 着信の確かめ
     code_name: Answering
     meanings:
@@ -40,7 +40,7 @@ terms:
   - term: 自動で取る
     code_name: AutoAnswer
     meanings:
-      - { context: line, definition: 着信の確かめをせずに受けること（--auto）。届く範囲を限るのは利用者の責任で、naisen は起動のときに「確かめずに受けます」と必ず知らせるだけ（ADR-0003） }
+      - { context: line, definition: 着信の確かめをせずに受けること（--auto）。届く範囲を限るのは利用者の責任で、naisen は起動のときに ADR-0003 の知らせを必ず出すだけ }
   - term: 電話帳
     code_name: Directory
     meanings:
@@ -58,7 +58,7 @@ terms:
   - term: 流れ
     code_name: Stream
     meanings:
-      - { context: transport, definition: 1 本の接続の上に同時にいくつも流せる、1 つの仕事のためのやり取りの道。流れの番号で見分け、始まり・データ・終わり・取り消し・結果の決まった形を持つ。中身が何の仕事かは知らない }
+      - { context: transport, definition: 1 本の接続の上に同時にいくつも流せる、1 つの仕事のためのやり取りの道。流れの番号で見分け、始まり・データ・終わり・取り消し・結果の決まった形を持つ。始まりには依頼の種類を中身の分からない名前として付けて運び、受け手の登録で振り分けるが、中身が何の仕事かは解釈しない }
   - term: 流れの番号
     code_name: StreamID
     meanings:
@@ -70,7 +70,7 @@ terms:
   - term: 依頼の種類
     code_name: RequestKind
     meanings:
-      - { context: permission, definition: 相手から頼まれる仕事の種類。run（コマンドの実行）・send（相手がこちらにファイルを置く）・get（相手がこちらのファイルを受け取る）・ls（相手がこちらのディレクトリの一覧を見る）・forward（相手のためにこちらから TCP でつなぐ）の 5 つ }
+      - { context: permission, definition: 頼む側が受ける側に頼む仕事の種類。run（受ける側でコマンドを実行する）・send（頼む側が受ける側にファイルを置く）・get（頼む側が受ける側のファイルを受け取る）・ls（頼む側が受ける側のディレクトリの一覧を見る）・forward（頼む側のために受ける側から TCP でつなぐ）の 5 つ }
   - term: 相手にできること
     code_name: Grant
     meanings:
@@ -87,7 +87,7 @@ terms:
   - term: 終了コード
     code_name: ExitStatus
     meanings:
-      - { context: remote-exec, definition: 頼まれて実行したコマンドの結果の数。コマンドの終了コードのほか、断った 126・起動できない 127・取り消した 130・シグナルで終わった 143・naisen の失敗 255（FLOW-0001） }
+      - { context: remote-exec, definition: 頼んだ run の結果の数。受ける側で実行したコマンドの終了コードのほか、断った 126・起動できない 127・取り消した 130・シグナルで終わった 143・naisen の失敗 255（FLOW-0001）。130 と、通話が無い・切れたときの 255 は頼む側が決める }
   - term: 出力
     code_name: OutputText
     meanings:
