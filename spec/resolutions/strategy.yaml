@@ -1,0 +1,67 @@
+format: sdh/resolutions@1
+bundle: strategy
+entries:
+    - key: S3:tr-TR-0001-LISTING-LOCAL-TIME
+      rule: S3
+      title: file-transfer → console で、Listing の time が変わります（TR-0001-LISTING-LOCAL-TIME）。この変換でよいですか。
+      how: accepted
+      note: 5 体ともそのままでよいとした。運ぶ間は時刻の帯によらない UNIX 時刻の秒、naisen ls の画面では表示する側の帯で分まで、--json では秒のまま出す変換は、今のコード（ls.go）と README の「こちらの時刻」に一致し、時刻の帯が違うコンテナとホストの困りごとを解く（反対派 2・賛成派 2）
+      by: ai-panel
+      at: "2026-12-21T16:17:34Z"
+      via: panel
+    - key: S4:sec-e2e-FLOW-0001-EXIT-STATUS
+      rule: S4
+      title: 流れ FLOW-0001-EXIT-STATUS（相手側のコマンドの終了コードが、頼んだ側の naisen run の終了コードになるまで）の通しの約束 1 件は、この内容でよいですか。
+      how: accepted
+      note: 5 体ともそのままでよいとした。126・127・130・143・255・2 の値は今のコードと一致し、Claude Code とスクリプトが成否を判断できる。値が重なる場合は「naisen:」の知らせで見分けることも書かれている。受ける側の 255 の書き足しは戦術設計で行う（反対派 1・反対派 2）
+      by: ai-panel
+      at: "2026-12-21T16:17:34Z"
+      via: panel
+    - key: S4:sec-e2e-FLOW-0002-GRANT
+      rule: S4
+      title: 流れ FLOW-0002-GRANT（内線が相手に許すことが、通話の始めの取り交わしで相手に届き、両方の画面に出るまで）の通しの約束 1 件は、この内容でよいですか。
+      how: accepted
+      note: 5 体ともそのままでよいとした。見せる限りと実際の判定を、依頼の種類・許すコマンドの並びまで一致させる約束は、「確かめた相手とだけ」と人の答え（断られる前に分かる・一覧を出す）の両方に応えている（反対派 2・中立）
+      by: ai-panel
+      at: "2026-12-21T16:17:34Z"
+      via: panel
+    - key: S4:sec-e2e-FLOW-0003-OUTPUT-TEXT
+      rule: S4
+      title: 流れ FLOW-0003-OUTPUT-TEXT（相手側のコマンドの出力が、頼んだ側の標準出力・標準エラー出力に届くまで）の通しの約束 1 件は、この内容でよいですか。
+      how: accepted
+      note: 5 体ともそのままでよいとした。Windows 以外は 1 バイトも変えず、Windows で UTF-8 でないときだけ直す線引きで、パイプのデータを壊さずにホストの道具を使える。保証しない範囲（混ざった出力）も明示されている（賛成派 1・中立）
+      by: ai-panel
+      at: "2026-12-21T16:17:34Z"
+      via: panel
+    - key: S4:sec-e2e-FLOW-0004-LISTING-TIME
+      rule: S4
+      title: 流れ FLOW-0004-LISTING-TIME（相手側のディレクトリの一覧が、頼んだ側の画面（naisen ls・gui）に出るまで）の通しの約束 1 件は、この内容でよいですか。
+      how: accepted
+      note: 5 体ともそのままでよいとした。--json・ls の画面・gui ごとに一致の仕方と精度が決まっていて、次の工程で試験にできる。シンボリックリンクの大きさは戦術設計で詰める（中立・反対派 2）
+      by: ai-panel
+      at: "2026-12-21T16:17:34Z"
+      via: panel
+    - key: S4:sec-e2e-FLOW-0005-CONFIRM-CODE
+      rule: S4
+      title: 流れ FLOW-0005-CONFIRM-CODE（発信側が作った確認コードと発信の情報が、両方の画面に出るまで）の通しの約束 1 件は、この内容でよいですか。
+      how: accepted
+      note: 5 体ともそのままでよいとした。両方の画面の 4 桁の一致と発信の情報の一致は、受ける側の人が着信を確かめるための最低限の約束で、ストーリーの「確かめた相手」に直結する（反対派 2・賛成派 2）
+      by: ai-panel
+      at: "2026-12-21T16:17:34Z"
+      via: panel
+    - key: S6:term-作業ディレクトリ
+      rule: S6
+      title: 2 語は、コンテキストによって意味が違います。この区別でよいですか。
+      how: accepted
+      note: 5 体ともそのままでよいとした。line（起動したディレクトリで相手に見せる）、remote-exec（実行する場所。-C で変えられる）、file-transfer（相対パスの基準）の区別ははっきりしていて、既定値が同じことと ~ の扱いも揃えてある（中立・反対派 2）
+      by: ai-panel
+      at: "2026-12-21T16:17:34Z"
+      via: panel
+    - key: S7:sheet-summary
+      rule: S7
+      title: 業務を 8 つのコンテキストに分け、コンテキストどうしの関係を 15 件にしています。このコンテキストの分け方と関係の向きは、業務の実態どおりですか。
+      how: accepted
+      note: 5 体ともそのままでよいとした。8 つのコンテキストが今の機能を漏れなく受け持ち、関係 15 件の向きも transport と permission を上流、console を conformist の下流にそろえていて、両方向の関係も循環も無い（中立・反対派 1）
+      by: ai-panel
+      at: "2026-12-21T16:17:34Z"
+      via: panel
