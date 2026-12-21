@@ -1,0 +1,14 @@
+format: sdh/flow@1
+id: FLOW-0001-EXIT-STATUS
+title: 相手側のコマンドの終了コードが、頼んだ側の naisen run の終了コードになるまで
+carries: ExitStatus
+steps:
+  - context: remote-exec
+    produces: CommandFinished
+  - context: console
+    via: REL-0010-EXEC-CONSOLE
+end_to_end:
+  - id: E2E-0001-EXIT-SAME
+    statement: 頼んだ側の naisen run（単発コマンド・対話プロンプトの run）の終了コードは、相手側で実行したコマンドの終了コードと同じである。相手が許していないために断られたときは 126 である
+    tolerance: 0
+    rationale: ストーリー STORY-0001 から：コンテナの中の Claude Code やスクリプトは、ホストで実行した make test などの成否を終了コードで判断する。1 つでも違うと、失敗を成功と取り違える

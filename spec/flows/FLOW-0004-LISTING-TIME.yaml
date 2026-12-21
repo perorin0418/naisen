@@ -1,0 +1,14 @@
+format: sdh/flow@1
+id: FLOW-0004-LISTING-TIME
+title: 相手側のディレクトリの一覧が、頼んだ側の画面（naisen ls・gui）に出るまで
+carries: Listing
+steps:
+  - context: file-transfer
+    produces: DirectoryListed
+  - context: console
+    via: REL-0011-FILE-CONSOLE
+end_to_end:
+  - id: E2E-0004-LISTING-LOCAL-TIME
+    statement: 一覧に出る更新日時は、相手側のファイルの更新の時刻を、見る人の側の時刻の帯で表したもので、秒の単位まで同じ時刻を指す。大きさはバイトで、相手側の大きさと一致する
+    tolerance: 0
+    rationale: AI が決めた：ホストとコンテナで時刻の帯が違うこと（コンテナは UTC が多い）があるので、同じ時刻を見る人の帯で見せる。README の「更新日時（こちらの時刻）」のとおり

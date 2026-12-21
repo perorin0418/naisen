@@ -1,10 +1,121 @@
 format: sdh/context-map@1
+name: naisen（内線）
+purpose: koya の隔離コンテナの中と外（ホスト）で、確かめた相手とだけ、コマンドの実行とファイル・ディレクトリのやり取りをする
+background: |
+  koya のコンテナは、ホストから隔離して作業するためのもの。ところが作業の途中で、ホストにしかない道具（ビルドの環境・認証済みのコマンド・GUI）や
+  ファイルを使いたくなることがある。隔離をまるごと外さずに、その場だけ、確かめた相手との間でコマンドとファイルをやり取りできるようにするのが naisen。
+  今の版（v0.4.x）は使いながらその場の流れで作り足してきたため、作りが入り組んでいる（例：受け手が遅い 1 つの依頼が通話全体を止める不具合を、後から流量制御で直した）。
+  機能はそのままに、仕様から作り直して、直しやすく確かめやすい形にする。
 contexts:
-  - { name: line,          title: 内線 }
-  - { name: permission,    title: 相手にできることの限り }
-  - { name: remote-exec,   title: コマンドの実行 }
-  - { name: file-transfer, title: ファイルのやり取り }
-  - { name: port-forward,  title: TCP の転送 }
-  - { name: transport,     title: 通話の通信路 }
-  - { name: console,       title: 利用者の操作口 }
-  - { name: self-update,   title: 更新 }
+  - name: line
+    title: 内線
+    layers: [domain, application, infrastructure]
+  - name: permission
+    title: 相手にできることの限り
+    layers: [domain, application]
+  - name: remote-exec
+    title: コマンドの実行
+    layers: [domain, application, infrastructure]
+  - name: file-transfer
+    title: ファイルのやり取り
+    layers: [domain, application, infrastructure]
+  - name: port-forward
+    title: TCP の転送
+    layers: [domain, application, infrastructure]
+  - name: transport
+    title: 通話の通信路
+    layers: [domain, infrastructure]
+  - name: console
+    title: 利用者の操作口
+    layers: [application, presentation]
+  - name: self-update
+    title: 更新
+    layers: [domain, application, infrastructure]
+relations:
+  # 通信路はどの仕事にも同じ形の「流れ」を貸す。業務の言葉を持たないので、公開した決まった形で提供する
+  - id: REL-0001-TRANSPORT-LINE
+    upstream: transport
+    downstream: line
+    pattern: open-host-service
+    carries: [Stream]
+    rationale: AI が決めた：内線は、接続を作り、着信の確かめと切断を通信路の流れの上で行う。通信路は内線の言葉（番号・確認コード）を知らずに済むよう、決まった形（流れの開始・データ・終わり・取り消し）だけを出す
+  - id: REL-0002-TRANSPORT-EXEC
+    upstream: transport
+    downstream: remote-exec
+    pattern: open-host-service
+    carries: [Stream]
+    rationale: AI が決めた：コマンドの実行は、標準入出力を依頼ごとの流れで運ぶ。流量の制御は通信路が持ち、実行は流れを読み書きするだけにする（遅い依頼が他を止めないことを、通信路だけで確かめられるようにするため）
+  - id: REL-0003-TRANSPORT-FILE
+    upstream: transport
+    downstream: file-transfer
+    pattern: open-host-service
+    carries: [Stream]
+    rationale: AI が決めた：ファイルのやり取りは、まとめたファイルの中身を依頼ごとの流れで運ぶ。理由は REL-0002 と同じ
+  - id: REL-0004-TRANSPORT-FORWARD
+    upstream: transport
+    downstream: port-forward
+    pattern: open-host-service
+    carries: [Stream]
+    rationale: AI が決めた：TCP の転送は、接続ごとに 1 つの流れを使う。理由は REL-0002 と同じ
+  # 相手にできることの限りは、依頼を受ける 3 つの仕事と、それを取り交わす内線に、同じ判断を貸す
+  - id: REL-0005-PERMISSION-LINE
+    upstream: permission
+    downstream: line
+    pattern: customer-supplier
+    carries: [Grant]
+    rationale: ストーリー STORY-0001 から（確かめた相手とだけ）：着信の確かめのときに、お互いの「相手がこちらでできること」を取り交わして見せる。中身の書き方と読み方は permission が決め、内線はそのまま運ぶ
+  - id: REL-0006-PERMISSION-EXEC
+    upstream: permission
+    downstream: remote-exec
+    pattern: customer-supplier
+    carries: [Grant, CommandWords]
+    rationale: ストーリー STORY-0001 から：頼まれたコマンドを実行してよいかは permission が判断し、--allow-cmd のときは permission が分けた語のまま、シェルを通さずに実行する。語の分け方を 2 か所に持たないため、実行は分けた語を受け取るだけにする
+  - id: REL-0007-PERMISSION-FILE
+    upstream: permission
+    downstream: file-transfer
+    pattern: customer-supplier
+    carries: [Grant]
+    rationale: ストーリー STORY-0001 から：送る・受け取る・一覧を見せてよいかは permission が判断する（一覧は send か get を許していれば見せる、という依頼の間の関係も permission が持つ）
+  - id: REL-0008-PERMISSION-FORWARD
+    upstream: permission
+    downstream: port-forward
+    pattern: customer-supplier
+    carries: [Grant]
+    rationale: ストーリー STORY-0001 から：相手から頼まれて、こちらから TCP でつないでよいかは permission が判断する
+  # 操作口は、各仕事の結果を利用者に見せるだけ。言葉は上流のものをそのまま使う
+  - id: REL-0009-LINE-CONSOLE
+    upstream: line
+    downstream: console
+    pattern: conformist
+    carries: [CallInfo, Grant]
+    rationale: AI が決めた：操作口は、内線の状態（番号・相手・確認コード・お互いにできること）をそのまま表示し、番号の選び方などの判断は持たない
+  - id: REL-0010-EXEC-CONSOLE
+    upstream: remote-exec
+    downstream: console
+    pattern: conformist
+    carries: [ExitStatus, OutputText]
+    rationale: AI が決めた：単発コマンドの終了コードと出力は、相手側の実行の結果をそのまま返す（加工すると、スクリプトや Claude Code が結果で判断できなくなる）
+  - id: REL-0011-FILE-CONSOLE
+    upstream: file-transfer
+    downstream: console
+    pattern: conformist
+    carries: [Listing]
+    translations:
+      - id: TR-0001-LISTING-LOCAL-TIME
+        value: Listing
+        source: raw
+        from: { time_zone: utc }
+        to:   { time_zone: local }
+        rationale: AI が決めた：一覧の更新日時は、相手と時刻の帯が違っても比べられるよう、運ぶ間は UTC の時刻で持ち、見せるときに見る人（こちら側）の時刻に直す（README の「更新日時（こちらの時刻）」のとおり）
+  - id: REL-0012-FORWARD-CONSOLE
+    upstream: port-forward
+    downstream: console
+    pattern: conformist
+    carries: [ForwardSpec]
+    rationale: AI が決めた：転送の指定（こちらのポート・相手側の宛先）の読み方は port-forward が決め、操作口はコマンドラインからそのまま渡す
+  - id: REL-0013-UPDATE-CONSOLE
+    upstream: self-update
+    downstream: console
+    pattern: conformist
+    carries: [ReleaseVersion]
+    rationale: AI が決めた：版の比べ方・置き換えの手順は self-update が持ち、操作口は結果（今の版・新しい版・置き換えたか）を表示し、起動のときに後片付けを呼ぶだけにする

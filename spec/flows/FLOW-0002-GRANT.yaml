@@ -1,0 +1,16 @@
+format: sdh/flow@1
+id: FLOW-0002-GRANT
+title: こちらが相手に許すことが、着信の確かめで相手に伝わり、両方の画面に出るまで
+carries: Grant
+steps:
+  - context: permission
+    produces: GrantDeclared
+  - context: line
+    via: REL-0005-PERMISSION-LINE
+  - context: console
+    via: REL-0009-LINE-CONSOLE
+end_to_end:
+  - id: E2E-0002-GRANT-SHOWN-IS-ENFORCED
+    statement: 相手の画面に「こちらが相手でできること」として出る中身は、こちら側が実際に依頼を受けるときに使う限り（--allow・--allow-cmd）と、依頼の種類・許すコマンドの並びまで一致する
+    tolerance: 0
+    rationale: ストーリー STORY-0001 から（確かめた相手とだけ）：着信を受けるかどうかを、相手にできることを見て決める。見せた限りと実際の限りが違えば、確かめた意味が無くなる

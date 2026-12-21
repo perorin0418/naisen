@@ -7,3 +7,4 @@ so_that: "隔離を保ったまま、ホストにしかない道具やファイ�
 questions:
   - { stage: story, q: 作り直す範囲はどこまでですか（通話と確認コード、run・send・get・ls、gui、forward、--allow による制限、電話帳 list・--auto、self-update、Claude Code のプラグイン）, a: 今の機能をすべて残す }
   - { stage: field, q: 作り直した naisen は、今の版（v0.4.x）の naisen ともそのまま通話できる必要がありますか（片方だけを新しくした場合）, a: 通信の版を上げてよい（両方を入れ替える前提。今の版とは通話できなくてよい） }
+  - { stage: strategy, q: --allow を付けずに起動したとき、通話を受けた相手に、こちらでのコマンドの実行・ファイルの読み書き・TCP の転送をすべて許す今の既定のままでよいですか, a: 今どおりすべて許す（限りたいときだけ --allow を付ける） }
