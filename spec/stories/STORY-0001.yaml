@@ -1,0 +1,8 @@
+format: sdh/story@1
+id: STORY-0001
+title: naisen を仕様から作り直す（コンテナの中と外のやり取り）
+as: "koya の隔離コンテナの中で作業する開発者（とその中の Claude Code）"
+want: "コンテナの中と外（ホスト）で、確かめた相手とだけ、コマンドの実行とファイル・ディレクトリのやり取りをしたい"
+so_that: "隔離を保ったまま、ホストにしかない道具やファイルを使って作業を進められるから"
+questions:
+  - { stage: story, q: 作り直す範囲はどこまでですか（通話と確認コード、run・send・get・ls、gui、forward、--allow による制限、電話帳 list・--auto、self-update、Claude Code のプラグイン）, a: 今の機能をすべて残す }

@@ -1,0 +1,10 @@
+format: sdh/context-map@1
+contexts:
+  - { name: line,          title: 内線 }
+  - { name: permission,    title: 相手にできることの限り }
+  - { name: remote-exec,   title: コマンドの実行 }
+  - { name: file-transfer, title: ファイルのやり取り }
+  - { name: port-forward,  title: TCP の転送 }
+  - { name: transport,     title: 通話の通信路 }
+  - { name: console,       title: 利用者の操作口 }
+  - { name: self-update,   title: 更新 }
