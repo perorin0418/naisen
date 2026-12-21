@@ -1,0 +1,59 @@
+format: sdh/panel@1
+bundle: field
+story: STORY-0001
+delegation: "2026-12-21T15:40:49Z"
+round: 1
+result: approved
+at: "2026-12-21T15:52:16Z"
+tool_version: 0.9.3
+files:
+    - path: spec/field.yaml
+      blob: a044d65ad371403576f7af12b1174ad30b8d4a51
+votes:
+    - panelist: advocate-1
+      stance: advocate
+      vote: approve
+      reason: ストーリーの「何をしたい」の 3 つの要素は、すべてコンテキストに割り当てられている。「確かめた相手とだけ」は line（確認コード・通信の版の確かめ）と permission（--allow・--allow-cmd）、「コマンドの実行」は remote-exec、「ファイル・ディレクトリのやり取り」は file-transfer が受け持つ。questions の答え「今の機能をすべて残す」に沿って、forward・gui・電話帳・--auto・self-update も port-forward・console・line・self-update に入っており、プラグインは視野外にした理由と、代わりの確かめ方が書いてある。もう 1 つの答え「通信の版を上げてよい」とも食い違わない（line が版の違いを断る作りで、設計判断は戦略設計に回してある）。sdh check のエラーは 0 で、未観測 7 件はすべて理由がはっきりしている（作り直しで置き換えるコード 3 件、目視待ち 2 件、比べる基点が無い 2 件）。このため、戦略設計へ進めてよいと判断する。
+      concerns:
+          - 今の cmd/naisen には、gui.go・forward.go・selfupdate.go・oneshot.go など、ほかのコンテキストの中身にあたる処理が多く入っている。field.yaml は cmd/naisen/** をまとめて console（presentation）に対応させている。作り直しの間は、port-forward や self-update の処理も console として観測される。field.md の「各コンテキストをつなぎ合わせる場所にもなる」という説明は、作り直し後の形の話になっている。今のコードで、層の検査がこの対応のままでよいかは、戦術設計・実装のときに見直すとよい。
+          - internal/session・proto・xfer は、作り直しが終わるまで未観測のまま残る。ここには今のふるまい（policy_test・flow_test・encode_test など）が入っている。受入基準を作るときに、ここから引き継ぐふるまいを漏らさないよう、機能仕様の工程で突き合わせてほしい。
+          - scripts/build-release.sh が作るファイルの名前と、self-update が取りに行く名前の約束は、後の工程で受入基準にすると field.md に書いてある。忘れないよう戦略設計の記録に残してほしい。
+          - Claude Code のプラグイン（SKILL.md）は作り直しの範囲に入るのに視野外にしてある。SKILL.md と README を突き合わせる確かめ方は書いてあるが、それを確かめる工程が、まだどこにも決まっていない。
+    - panelist: advocate-2
+      stance: advocate
+      vote: approve
+      reason: STORY-0001 の「確かめた相手とだけ」は line と permission に、「コマンドの実行」は remote-exec に、「ファイル・ディレクトリのやり取り」は file-transfer に割り当てられています。field の問いの答え「今の機能をすべて残す」も満たしています。forward・gui・list・--auto・self-update・プラグインを、8 つのコンテキストか視野外の記載のどこかで受けているためです。sdh check のエラーは 0 件です。未観測の 7 件は、置き換える予定の今のコード（3 件）、目視がまだのもの（2 件）、基点が無いもの（2 件）で、どれも理由がはっきりしています。戦略設計へ進めてよいと判断しました。
+      concerns:
+          - 今の cmd/naisen には、allow.go・forward.go・selfupdate.go などの中身の処理があります。field.yaml では cmd/naisen/** をまとめて console の presentation に割り当てています。このため、作り直しの間にこれらの処理が cmd/naisen に残ると、console のものとして数えられて気付けません。戦術設計か実装で、これらを各コンテキストへ移すことを確かめてください（field.md 23〜25 行目の「つなぎ合わせる場所」に限る、という前提です）。
+          - 未観測の internal/session・proto・xfer は、作り直しを終えたら消えるはずです。実装と検証の合議で、未観測がこの 3 件から増えていないか、消えたかを見てください。
+          - SKILL.md と README の使い方が一致しているかは、人と AI が読んで確かめるだけで、ストーリーの利用者（コンテナの中の Claude Code）に直接効く部分です。後の工程で、確かめた記録を残してください。
+          - スクリプトが作るファイル名と self-update が期待する名前が一致するという約束を、受入基準に入れることになっています（field.md 27 行目）。機能仕様の工程で落とさないでください。
+    - panelist: neutral-1
+      stance: neutral
+      vote: approve
+      reason: ストーリーの「何をしたい」（確かめた相手とだけ、コマンドの実行とファイル・ディレクトリのやり取り）は、line（着信の確かめ）・permission・remote-exec・file-transfer の 4 つのコンテキストにそのまま対応しています。questions の「今の機能をすべて残す」も、port-forward・console（gui・電話帳・--auto）・self-update とプラグインの扱いで漏れなく受けています。README の機能と環境変数（NAISEN_HOST・BIND・LINE・SHELL・SOCK_DIR・RELEASE_URL）、セキュリティの節と突き合わせても、抜けは見当たらず、次の工程（戦略設計）は迷わず進めます。
+      concerns:
+          - 「--allow で限らない限り何でも実行できる」という隔離の外し方は、ストーリーの「なぜなら」（隔離を保ったまま）にいちばん効く点です。permission を独立させたのは良いのですが、既定（何も付けないと全部許す）を残すかどうかは、戦略設計で設計判断として明記してほしいです。今は「暗号化しない」と「通信の版」だけが回されています。
+          - プラグイン（SKILL.md）は作り直しの範囲に入るのに視野外で、代わりの確かめは「人と AI レビュアーが読んで一致を確かめる」だけです。後の工程で、受入基準かレビューの項目として必ず拾ってください。
+          - scripts/build-release.sh と self-update の名前の約束を受入基準にする話は、detail に書いてあるだけです。戦術設計か機能仕様で落とさないようにしてください。
+          - 未観測 7 件のうち、internal/session・proto・xfer の 3 件は、作り直しが終わったら消えるはずです。実装と検証の工程で、消えたことを確かめてください。SPEC-LIVE-CHANGE と CONTRACT-VERSION は基点が無いので出ているもので、初回としては問題ありません。
+          - 環境変数の解釈（NAISEN_HOST・BIND・SOCK_DIR・RELEASE_URL）がどのコンテキストに属するかは、detail に NAISEN_SHELL しか書かれていません。決定的な欠けではないので、戦略設計で補えば十分です。
+    - panelist: skeptic-1
+      stance: skeptic
+      vote: approve
+      reason: ストーリーの「何をしたい」（確かめた相手とだけ、コマンドを実行し、ファイル・ディレクトリをやり取りする）は line・permission・remote-exec・file-transfer のコンテキストで受けています。人の答え「今の機能をすべて残す」については、README にある機能（call と確認コード、run・send・get・ls、gui、forward、--allow と --allow-cmd、list・--auto、status・hangup、self-update、制御ソケット、環境変数）を照らし合わせ、どれも 8 つのコンテキストのどれかに入るか、視野外の項目に理由付きで入っていることを確かめました。答え「通信の版を上げてよい」と暗号化しない決定は、戦略設計へ回すと明記されています。止めるほどの抜けや食い違いは見つけられませんでした。
+      concerns:
+          - ストーリーの「確かめた相手とだけ」と、残す機能の --auto（確かめずに受ける）がぶつかります。視野ではこの点に触れていません。戦略設計で、「--auto は確認の例外で、届く範囲を限る前提で残す」という設計判断として記録してください。記録がないと、後の工程で受入基準が揺れます。
+          - Claude Code のプラグイン（skills/naisen/SKILL.md）は、作り直しの範囲に入るのに視野外です。代わりの確かめ方が「人と AI レビュアーが読む」になっていますが、人の審査を合議で代えている今の運用では、実際には AI が読むだけになります。後の工程で、README の使い方と SKILL.md のコマンドが一致することを受入基準か判断票の項目にして、確かめた跡が残るようにしてください。
+          - cmd/naisen/** は、まとめて console の presentation に対応付けられています。今のコードでは、cmd/naisen に allow.go・selfupdate.go・forward.go・ls.go・selfupdate_test.go といった業務の判断が入っています。作り直しの途中では、これらが「console の presentation」として観測されたことになり、層の決まりへの違反が見えにくくなります。作り直しで置き換える前提なので止めませんが、実装の工程で cmd/naisen に判断が残っていないことを確かめてください。
+          - scripts/** を self-update に入れた理由は、名前と checksums.txt の形の約束です。この約束を受入基準にすると書かれていますが、置き先が「後の工程」としか書かれていないので、戦術設計か機能仕様のどちらで受けるかを決めておくと迷いません。
+          - 未観測のうち gui.html と build-release.sh の目視はまだです。視野の工程では止めませんが、実装と検証までに目視の記録が要ります。
+    - panelist: skeptic-2
+      stance: skeptic
+      vote: approve
+      reason: ストーリーの「確かめた相手とだけ」は line（確認コード・版の確かめ）と permission（--allow・--allow-cmd）に、「コマンドの実行」は remote-exec に、「ファイル・ディレクトリのやり取り」は file-transfer に割り当ててある。問い（今の機能をすべて残す）に当たる forward・self-update・gui・電話帳・--auto・status・hangup も、README の使い方の各コマンドと突き合わせて、8 つのコンテキストのどれかに入っていることを確かめた。問い（通信の版を上げてよい）は戦略設計へ回すと明記されている。エラーは 0 件で、未観測 7 件はどれも置き換え予定・目視待ち・基点なしと説明がつくため、止める理由はない。
+      concerns:
+          - cmd/naisen/** は「console の presentation」とし、同時に「各コンテキストをつなぎ合わせる場所」とも書いてある（detail/field.md）。presentation から各コンテキストの infra を直接 import すると、層の規則（builtin/*）に当たるおそれがある。戦略設計で、つなぎ合わせる場所の層の扱い（例外にするか、別の対応にするか）を決めておくこと。
+          - scripts/**（リリースのビルドスクリプト）を self-update の infrastructure に入れている。動いている間のコードではない。名前の約束を self-update の受入基準で確かめる、と detail に書いてあるので進めてよいが、後の工程でその受入基準を落とさないこと。
+          - 作り直しの間は、今の cmd/naisen/selfupdate.go・allow.go なども console の presentation として数えられる。作り直しが終わるまで、層の検査の結果が実態と食い違う。internal/session・proto・xfer を未観測のままにしているのと同じく、一時的なものとして扱い、作り直しの後に未観測が消えることを確かめること。
+          - Claude Code のプラグイン（SKILL.md）は、ストーリーの範囲に入るのに視野外にしてある。代わりの確かめ方（README と SKILL.md のコマンドの一致を人と AI が読む）を、実装と検証の工程で実際に行うこと。
