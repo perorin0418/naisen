@@ -27,3 +27,21 @@ laws:
       object: { target: os/exec }
     rationale: application 層は手順だけを持ち、プロセスの起動・止め方（OS ごとに違う）は infrastructure 層に寄せる。視野外の OS の振る舞いとの境目を、infrastructure 層の 1 か所にするため
     question: application 層がプロセスを起動する理由は何ですか。infrastructure 層に置けない事情がありますか
+  - id: LAW-0004-DOMAIN-NO-OS
+    title: ドメイン層はファイルと環境変数に触れない
+    forbid:
+      kind: relation
+      subject: { layer: domain }
+      predicate: imports_external
+      object: { target: os }
+    rationale: LAW-0001 と同じ。環境変数や設定は infrastructure 層が読み、値としてドメイン層に渡す（spec/detail/model.md の環境変数の置き場所）
+    question: ドメイン層が os を使う理由は何ですか。値として受け取れない事情がありますか
+  - id: LAW-0005-APP-NO-NETWORK
+    title: application 層はネットワークに触れない
+    forbid:
+      kind: relation
+      subject: { layer: application }
+      predicate: imports_external
+      object: { target: net }
+    rationale: LAW-0003 と同じ。OS との境目（接続・待ち受け）を infrastructure 層の 1 か所にする
+    question: application 層が net を使う理由は何ですか。infrastructure 層に置けない事情がありますか

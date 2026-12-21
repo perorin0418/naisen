@@ -1,45 +1,72 @@
 ---
 format: sdh/detail@1
 derives_from:
-  - { id: STORY-0001, blob: e8fab14998515e398042c1c7c6458aa59055711a }
+  - { id: STORY-0001, blob: 2c87521064541b80c96bace0a9a8a954986468d5 }
 ---
 # 戦術設計（model）の詳細
 
 ## AI が決めたこと
 
+### 言葉の書き分け
+
+- 通話の役割は「発信側・着信側」、依頼の役割は「頼む側・受ける側」と書き分けた（どちらの内線も、両方の依頼の役割になりうる）。通信路では「流れを始めた側・流れを受けた側」「データの送り手・受け手」「依頼の種類ごとの処理先」と書き分けた。
+- モデルの中だけの名前（集約・値オブジェクト）と、用語集の言葉の対応：
+  - Line＝待ち受けの内線、OutgoingCall＝発信の内線の 1 回の通話（用語集の「内線」はこの両方）。LineState の「話し中」は Line の ringing と in_call の両方（電話帳では呼び出し中も話し中と答える）。
+  - Execution＝1 回の run の実行、Transfer＝1 回の send・get、DirectoryListing＝1 回の一覧、Relay＝転送の接続 1 つの中継、StreamFlow＝通信路の流れ 1 つの始まりから終わりまで（Stream はその流れの形、StreamID はその番号）、Update＝1 回の self-update（用語集の SelfUpdate）、AccessPolicy＝起動のときに決まる相手にできることの限り。
+  - HandshakeFrame（最初の取り交わしの枠。版で変えない）と Frame（通信路の枠。版で変えてよい）は別物。
+  - NumberReservation＝番号の確保の口（line が決め、console の制御ソケットが中身を入れる）。
+  - FileTree＝送る中身のまとまり（tar）、TransferStats＝件数と大きさ、ShellCommand＝実行するコマンドライン、AssetName・Checksum＝リリースのファイルの名前と確かめの値。
+- 用語集（戦略設計で審査済み）にはこれらを足していない。足すと戦略設計の審査がやり直しになるので、対応はここに書き、次に戦略設計を変えるときに用語集へ移す。
+
 ### 今の版のふるまいとの関係
 
 - 戦術設計の不変条件・方針は、今の版のコードのふるまい（コードを読んで洗い出した決まり。README と食い違うところはコードに合わせた）を残すことを基本にした。人の答え「今の機能をすべて残す」による。
-- 今の版から変えたのは次の 4 つだけ（どれも理由を model.yaml に書いた）。
+- 今の版から変えたのは次の 5 つだけ（どれも理由を model.yaml に書いた）。
+  - 通信の版を 3 から 4 に上げる（ADR-0001。人の答え）。
   - 確認コードの乱数が取れないとき、固定の 0000 を使わずに発信をやめる（INV-0105）。
   - 発信側も、応答の通信の版を確かめる（INV-0103）。
   - 一覧（send・get に伴う一覧）を「相手にできること」の表示に含める（INV-0207。人の答え）。
-  - 制御ソケットのディレクトリが既にあって所有者だけになっていなければ、所有者だけに直す（POL-0703）。
+  - naisen が自分で作る制御ソケットの置き場所が既にあって所有者だけになっていなければ、直すか起動しない（POL-0703）。NAISEN_SOCK_DIR は人の答えで今どおり確かめない。
 
 ### 集約と状態
 
-- 内線は、待ち受けの内線（Line）と、発信の通話（OutgoingCall）に分けた。待ち受けは着信を待つ・呼び出す・通話する・また待つを繰り返すが、発信は 1 回の通話で終わるため、状態の移り変わりが違う。
-- 実行（Execution）・受け渡し（Transfer）・中継（Relay）・流れ（StreamFlow）・更新（Update）は、1 回の依頼ごとの集約にした。どれも始まり→終わりの一方向で、終わりは terminal。
-- 相手にできることの限り（AccessPolicy）は状態を持たない。起動のときに決まり、通話の間は変わらない。
+- 内線は、待ち受けの内線（Line）と発信の通話（OutgoingCall）に分けた。待ち受けは着信を待つ・呼び出す・通話する・また待つを繰り返すが、発信は 1 回の通話で終わるため、状態の移り変わりが違う。
+- 実行・受け渡し・一覧・中継・流れ・更新は、1 回の依頼ごとの集約にした。受ける側で permission の判断が要る集約（Execution・Transfer・Relay）は、判断の前の状態（starting・requested・connecting）から断ったときの終わり（refused など）に進めるようにした。
+- 相手にできることの限り（AccessPolicy）は状態を持たない。起動のときに決まり（declare）、通話の間は変わらない。
+- 状態の移り変わりは、今の版のふるまい（listen.go・call.go・exec.go・selfupdate.go の流れ）に合わせた。
 
-### 値の規約
+### 値の規約と、照合が未観測になる範囲
 
-- 規約（convention）は文字として照合される。金額のような計算はできないので、通しの流れの計算（FLOW-THROUGH）は未観測のまま残る。終了コード・文字コード・時刻の帯などの約束は、受入基準のテストで確かめる。
-- 操作口（console）には値オブジェクトを書いていない。操作口は上流の型をそのまま使う（conformist）ので、同じ名前の型を持たない。書くと、コードとの名前の照合（MODEL-CODE-NAME）が成り立たない。そのため、通しの流れの console 側の照合（FLOW-UNTRANSLATED・FLOW-PAIR）は未観測になる。console 側の約束（終了コードをそのまま返す、一覧の時刻を分までにする、など）は、機能仕様の受入基準のテストで確かめる。
+- 規約（convention）は文字として照合される。sdh が計算できるのは金額の端数処理だけなので、通しの流れの計算（FLOW-THROUGH）と経路の照合（ROUTE-CONSISTENT）は、端数の規約が無いため未観測のまま残る。
+- 操作口（console）と、受け取って運ぶだけの内線（line の Grant）には、上流の値オブジェクトを書いていない。上流の型をそのまま使う（conformist・customer-supplier）ので、同じ名前の型を持たず、書くとコードとの名前の照合（MODEL-CODE-NAME）が成り立たないため。そのため次の照合が未観測になり、代わりに機能仕様の受入基準のテストで確かめる。
+  - FLOW-0001（console の ExitStatus）：run の終了コードの受入基準（INV-0301・POL-0302・POL-0708）
+  - FLOW-0002（line・console の Grant）：表示の文と判定の一致の受入基準（INV-0207・INV-0206・POL-0709）。画面の場所と限りの組み合わせごとに分ける
+  - FLOW-0003（console の OutputText）：出力・標準入力の受入基準（INV-0302〜INV-0304）
+  - FLOW-0004・TR-0001（console の Listing）：naisen ls の画面・--json・gui の一覧の受入基準（INV-0408）
+  - FLOW-0005（console の CallInfo）：確認コードと発信の情報の表示の受入基準（INV-0105）
+- 一覧の時刻を分にするのは naisen ls の画面だけ（--json は秒のまま、gui はブラウザーが秒まで出す）。TR-0001 はこの画面の変換を表す。TR-0001 は戦略設計で審査済みなので、文の細部（ls の画面だけに当てはまること）はここに書き、次に戦略設計を変えるときに TR-0001 へ移す。
 
 ### 法則・北極星
 
-- 案件の法則は 3 つ（ドメイン層はプロセスとネットワークに触れない、application 層はプロセスを起動しない）。業務の決まりを、外の部品なしでテストできるようにするため。
-- 入口（cmd/naisen）は操作口の presentation で、各コンテキストの application・infrastructure を組み立てる。操作口はすべてのコンテキストの下流なので、組み込みの CONTEXT-BOUNDARY（下流から上流への依存だけを認める）に当たらない。組み立てのための法則の例外は要らない。
+- 案件の法則は 5 つ（ドメイン層はプロセス・ネットワーク・os に触れない、application 層はプロセスとネットワークに触れない）。業務の決まりを外の部品なしでテストでき、OS との境目を infrastructure 層の 1 か所にするため。target は名前の完全一致で当てる想定（os を禁じても path/filepath は使える）。実装で sdh check の当たり方を確かめる。
+- 入口（cmd/naisen）は操作口の presentation で、各コンテキストの application・infrastructure を組み立てる。操作口はすべてのコンテキストの下流なので、組み込みの CONTEXT-BOUNDARY（下流から上流への依存だけを認める）に当たらない。LAYER-DIRECTION はドメイン層の依存だけを見るので、これにも当たらない。
 - 北極星（polestars.yaml）は、まだ真似るべき新しいコードが無いので書かない。実装の最初の集約を書いた後に足す。
 
 ### 環境変数の置き場所
 
-- NAISEN_HOST・NAISEN_BIND・KOYA_PROFILE・container は line の infrastructure、NAISEN_SHELL は remote-exec の infrastructure、NAISEN_LINE・NAISEN_SOCK_DIR・XDG_RUNTIME_DIR は console の infrastructure、NAISEN_RELEASE_URL は self-update の infrastructure が読む。ドメイン層は環境変数を読まない（値として受け取る）。
+- NAISEN_HOST・NAISEN_BIND・KOYA_PROFILE・container は line の infrastructure、NAISEN_SHELL は remote-exec の infrastructure、NAISEN_LINE・NAISEN_SOCK_DIR・XDG_RUNTIME_DIR は console の infrastructure、NAISEN_RELEASE_URL は self-update の infrastructure が読む。ドメイン層は環境変数を読まない（LAW-0004）。
 
 ### gui の置き場所
 
 - gui.html は操作口の presentation（internal/console/ui）に置き、Go の embed で持つ。Web サーバー・合言葉・ブラウザーの起動は操作口の infrastructure。こちら側の一覧・ドロップしたファイルの受け取り・zip は file-transfer の application を呼ぶ（INV-0409）。
+
+### 制御ソケットと番号
+
+- 制御ソケットは操作口のもの（戦略設計）。番号の割り当て（INV-0102・INV-0113）は内線の決まりなので、line が番号の確保の口（NumberReservation）を決め、console の infrastructure が制御ソケットで中身を入れ、入口が組み合わせる（POL-0103）。line のコードは console を import しない。
+
+### 時間の値
+
+- 今の版の時間の値はすべて残す：最初の枠を待つ 10 秒、発信の接続 5 秒、応答を待つ 15 分 15 秒、着信の確かめ 15 分、話し中の断りを書く 5 秒、電話帳の TCP の問い合わせ 1 秒（全体 2 秒）、UDP の返事を待つ 800 ms、生きたソケットの確かめ 500 ms、制御ソケットへの接続 3 秒、転送の接続 10 秒、子のプロセスを待つ 3 秒、gui のヘッダー 10 秒・閉じた後 5 秒（2 秒ごとに確かめる）、self-update 全体 10 分。
 
 ## 次の工程に回したこと
 
