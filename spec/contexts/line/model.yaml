@@ -11,9 +11,9 @@ value_objects:
   - name: HandshakeFrame
     convention: { layout: header_len_4_data_len_4_big_endian_json_header, fixed_across_versions: "true" }
   - name: CallInfo
-    convention: { confirm_code_digits: 4, number: caller_own_number, fields: user_host_os_workdir_profile_number_grant }
+    convention: { confirm_code_digits: 4, confirm_code_from: caller_only, number: sender_own_number, fields: user_host_os_workdir_profile_number_grant }
   - name: NumberReservation
-    convention: { by: control_socket_and_tcp_port }
+    convention: { by: control_socket }
 aggregates:
   - name: Line
     root: Line
@@ -39,7 +39,7 @@ aggregates:
         statement: 自動で取る内線（--auto）は、起動のときに「自動で取ります（このポートに届く誰からの着信も、確かめずに受けます）」と必ず出し、コンテナの中ならポートの公開のしかたを案内する。受けたときは相手と作業ディレクトリを出す
         rationale: ADR-0003 から。確かめずに受けることを、利用者が必ず知っているようにする
       - id: INV-0107-PROBE-NOT-CALL
-        statement: 電話帳の問い合わせには、版によらず、待ち受けの情報（番号・版・状態・取り方・ユーザー名・ホスト名・作業ディレクトリ・OS・koya のプロファイル・相手に許すこと）を答えるだけで、着信にしない。呼び出し中も「話し中」と答える。TCP の問い合わせは最初の取り交わしと同じ枠で、UDP の問い合わせは枠に入れない JSON（{"naisen":"?","version":N} に、待ち受けの情報の JSON で答える）で、どちらの形も版によらず変えない
+        statement: 電話帳の問い合わせには、版によらず、待ち受けの情報（番号・版・状態・取り方・ユーザー名・ホスト名・作業ディレクトリ・OS・koya のプロファイル・相手に許すこと）を答えるだけで、着信にしない。呼び出し中も「話し中」と答える。TCP の問い合わせは最初の取り交わしと同じ枠で待ち受けのポートに、UDP の問い合わせは待ち受けと同じアドレス・同じ番号の UDP のポートに（127.0.0.1 で待つ内線は、ほかのマシンからの問い合わせには届かない）、枠に入れない JSON（{"naisen":"?","version":N} に、待ち受けの情報の JSON で答える）で、どちらの形も版によらず変えない
         rationale: 今の版のふるまいを残す。版が違う内線も電話帳に「版が違う」と出せるようにする（ADR-0001）
       - id: INV-0108-HANDSHAKE-FRAME
         statement: 最初の取り交わし（発信・問い合わせ・情報・応答・断り）は、通信の版によらず同じ枠（ヘッダーの長さ 4 バイトとデータの長さ 4 バイトを big-endian で、続けて JSON のヘッダー）で行い、ヘッダーの項目 t（hello・info・welcome・reject）・hello.version・hello.probe・msg の名前と意味を変えない。通信路の多重化は、受けた後に始める
@@ -48,7 +48,7 @@ aggregates:
         statement: 着信の確かめは、y か yes のときだけ受け、n・no・空の答え・入力の終わり・Ctrl-C は「受けてもらえませんでした」と断り、それ以外は聞き直す。--auto でなければ、待ち受けには端末が要る（無ければ 2 で終わる）
         rationale: 今の版のふるまいを残す。答えなければ断る、を既定にして、うっかり受けないようにする（ストーリー STORY-0001：確かめた相手とだけ）
       - id: INV-0112-ONCE
-        statement: --once を付けた待ち受けの内線は、受けた通話が終わったら待ち受けをやめて 0 で終わる。断った・失敗した着信では終わらない。付けなければ、通話が終わるとまた待ち受ける
+        statement: --once を付けた待ち受けの内線は、受けた通話が終わったら待ち受けをやめて 0 で終わる。断った・失敗した着信では終わらない。付けなければ、通話が終わるとまた待ち受ける。待ち受けの内線は、どの状態でも Ctrl-C か入力の終わりで、呼び出し中なら断り、通話中なら切ってから 0 で終わる
         rationale: 今の版のふるまいを残す
     commands:
       - name: open_line
@@ -72,7 +72,7 @@ aggregates:
         from: [in_call]
         to: closed
       - name: close_line
-        from: [waiting]
+        from: [waiting, ringing, in_call]
         to: closed
   - name: OutgoingCall
     root: OutgoingCall

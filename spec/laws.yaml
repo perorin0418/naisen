@@ -25,7 +25,7 @@ laws:
       subject: { layer: application }
       predicate: imports_external
       object: { target: os/exec }
-    rationale: application 層は手順だけを持ち、プロセスの起動・止め方（OS ごとに違う）は infrastructure 層に寄せる。視野外の OS の振る舞いとの境目を、infrastructure 層の 1 か所にするため
+    rationale: application 層は手順だけを持ち、プロセスの起動・止め方（OS ごとに違う）は infrastructure 層に寄せる。プロセスの起動の境目を、infrastructure 層の 1 か所にするため
     question: application 層がプロセスを起動する理由は何ですか。infrastructure 層に置けない事情がありますか
   - id: LAW-0004-DOMAIN-NO-OS
     title: ドメイン層はファイルと環境変数に触れない

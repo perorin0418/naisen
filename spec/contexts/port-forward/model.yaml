@@ -6,6 +6,7 @@ value_objects:
 aggregates:
   - name: Relay
     root: Relay
+    # 受ける側の、転送する接続 1 つの中継の集約（頼む側で接続を受けたことを、受ける側が依頼として受けたところから始まる）
     states: [connecting, relaying, refused, closed]
     terminal: [refused, closed]
     invariants:
@@ -38,13 +39,16 @@ aggregates:
       - name: fail_to_connect
         from: [connecting]
         to: closed
+      - name: cancel_before_connect
+        from: [connecting]
+        to: closed
       - name: finish
         from: [relaying]
         to: closed
 policies:
   - id: POL-0501-BIND
     name: ForwardBind
-    statement: 頼む側の待ち受けのアドレスは --bind、無ければ 127.0.0.1（NAISEN_BIND は使わない）。ポート 0 なら空いているポートを使い、そのアドレスを出す。待ち受けられなければ 1 で終わる。Ctrl-C で終わり、中継中の接続も切れる
+    statement: 頼む側の待ち受けのアドレスは --bind、無ければ 127.0.0.1（NAISEN_BIND は使わない）。ポート 0 なら空いているポートを使い、そのアドレスを出す。待ち受けられなければ 1 で終わる。Ctrl-C で終わり（シグナルで終わるので、シェルからは 130 に見える）、中継中の接続も切れる
     rationale: 今の版のふるまいを残す。ほかのマシンから相手側につなげる経路を、利用者が明示したときだけ開く
   - id: POL-0502-NOTIFY-RECEIVER
     name: NotifyReceiver

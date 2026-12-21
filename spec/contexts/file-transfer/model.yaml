@@ -14,8 +14,9 @@ value_objects:
 aggregates:
   - name: Transfer
     root: Transfer
-    states: [requested, transferring, placed, refused, failed, cancelled]
-    terminal: [placed, refused, failed, cancelled]
+    # 受ける側の 1 回の send・get の集約。completed は、send なら置き終えた、get なら渡し終えたこと
+    states: [requested, transferring, completed, refused, failed, cancelled]
+    terminal: [completed, refused, failed, cancelled]
     invariants:
       - id: INV-0401-DESTINATION
         statement: 置き先が既存のディレクトリなら、その中に元の名前で置く。そうでなければ、その名前で置く。置き先の親ディレクトリが無ければ誤りにする。頼む側の LOCAL は頼む側のプロセスの作業ディレクトリが基準で、~ は展開しない。get の LOCAL を省けば頼む側のカレントディレクトリ
@@ -30,13 +31,13 @@ aggregates:
         statement: 送ったファイルの中身は、置き先で 1 バイトも変わらない。シンボリックリンクはリンク先の文字列のまま作り、たどらない（送る元がリンクでもリンクとして送る）。通常のファイル・ディレクトリ・シンボリックリンクのほかは送らない。所有者の情報と更新日時は送らない（置き先では置いた時刻になる）。受け取ったデータが空なら誤りにする
         rationale: ストーリー STORY-0001 から（ファイル・ディレクトリのやり取り）。通しの流れにしなかった中身の一致を、ここで守る（strategy.md）。更新日時を残さないのは今の版のふるまい
       - id: INV-0405-PERMISSION
-        statement: ファイルのパーミッションは、送り元の値に所有者の読み書き（0o600）を足した値に付け直す。ディレクトリは送り元の値に 0o700 を足した値で作る（作るときに umask がかかる。既にあるディレクトリは変えない）。途中で作る親ディレクトリは 0o755（umask がかかる）
+        statement: ファイルのパーミッションは、送り元の値に所有者の読み書き（0o600）を足した値に付け直す。ディレクトリは送り元の値に 0o700 を足した値で作る（作るときに umask がかかる。既にあるディレクトリは変えない）。tar の中に項目として含まれない途中のディレクトリは 0o755 で作る（umask がかかる）
         rationale: 今の版のふるまいを残す。受け取った利用者が、自分のファイルを読み書きできなくなるのを防ぐ
       - id: INV-0406-NO-ROOT
         statement: / や . や C:\ のような最上位そのものは送らない。送る元が無ければ誤りにする
         rationale: 今の版のふるまいを残す。うっかりディスク全体を送らないようにする
       - id: INV-0407-PARTIAL-ON-CANCEL
-        statement: 受け取りの途中で取り消されたら、途中まで書いたファイルを残し、受ける側の画面に「途中まで書いたファイルが残っていることがあります」と出す
+        statement: 受け取りの途中で取り消されたら、書き手（send なら受ける側、get なら頼む側）は途中まで書いたファイルを残す。send の受ける側は画面に「途中まで書いたファイルが残っていることがあります」と出す
         rationale: 今の版のふるまいを残す。消すと、上書きで重ねた既存のファイルまで失うおそれがある
       - id: INV-0409-ALL-FILE-WRITES-HERE
         statement: gui のこちら側の一覧・ドロップしたファイルの受け取り（一時ディレクトリに 0o644・0o755 で置き、名前に ..・絶対パス・コロン（:）があれば拒む。空のフォルダーは送れない）・ウィンドウの外への受け取り（フォルダーは zip。通常のファイルとディレクトリだけで、リンクと特殊なファイルは入れない）も、file-transfer の手順を通す。操作口はファイルを直接書かない
@@ -52,25 +53,29 @@ aggregates:
       - name: refuse
         from: [requested]
         to: refused
-      - name: place
+      - name: complete
         emits: [FilesPlaced]
         from: [transferring]
-        to: placed
+        to: completed
       - name: fail
-        from: [transferring]
+        from: [requested, transferring]
         to: failed
       - name: cancel
-        from: [transferring]
+        from: [requested, transferring]
         to: cancelled
   - name: DirectoryListing
     root: DirectoryListing
     invariants:
       - id: INV-0408-LISTING
-        statement: 一覧は 1 階層だけで、フォルダーが先、名前を小文字にした順。項目は名前・フォルダーか・シンボリックリンクか・大きさ（ファイルだけ。シンボリックリンクはリンク自身の大きさ）・更新日時（UNIX 時刻の秒）。リンク先がフォルダーのリンクはフォルダーとして並べる。読めない項目は除き、空でも空の並びを返す。ディレクトリの絶対パス・親・区切り文字も返す
+        statement: 一覧は 1 階層だけで、フォルダーが先、名前を小文字にした順。項目は名前・フォルダーか・シンボリックリンクか・大きさ（ファイルと、ファイルを指すシンボリックリンクだけ。リンクはリンク自身の大きさ。フォルダーとフォルダーを指すリンクは 0 とし、画面には出さない）・更新日時（UNIX 時刻の秒）。リンク先がフォルダーのリンクはフォルダーとして並べる。読めない項目は除き、空でも空の並びを返す。ディレクトリの絶対パス・親・区切り文字も返す
         rationale: FLOW-0004 の通しの約束を file-transfer の側で守る。今の版のふるまいを残す
+      - id: INV-0411-LIST-CHECK
+        statement: 受ける側は、一覧を作る前に permission の判断（ls・send・get のどれかを許しているか）を行い、断ったら何も渡さない
+        rationale: INV-0410 と同じ（一覧は Transfer と別の集約なので、ここにも置く）
     commands:
       - name: list
         emits: [DirectoryListed]
+      - name: refuse
 events:
   - name: DirectoryListed
   - name: FilesPlaced
