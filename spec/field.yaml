@@ -34,16 +34,18 @@ code:
     - { match: "scripts/**",                         context: self-update,   layer: infrastructure }
 out_of_field:
   - item: OS とコンテナ実行環境のネットワークの振る舞い（host.containers.internal・host.docker.internal がホストのどこに届くか、ポートの公開、UDP のブロードキャストが届く範囲）
-    reason: podman・docker・WSL など実行環境ごとに違い、ソースから観測できない。代わりに、実機（koya の中とホスト）での通しの確かめと README の「セキュリティ」で確認する
-  - item: 相手側で実行されるコマンドとシェル（sh -c・cmd /C・NAISEN_SHELL）の振る舞い、Windows のコンソールのコードページ
-    reason: naisen の外のプログラムで、何が実行されるかは利用者が決める。naisen が保証するのは、渡し方・止め方・出力と終了コードの返し方まで。代わりに実行の受入基準のテストで、渡し方と返し方を確認する
-  - item: ブラウザー（Edge・Chrome のアプリモード、既定のブラウザー）の起動とドラッグ&ドロップの振る舞い
-    reason: ブラウザーの内部は観測できない。代わりに gui の画面を実機で確かめる（AI の目視と画面の写し）
+    reason: podman・docker・WSL など実行環境ごとに違い、ソースから観測できない。代わりに、実機（koya の中とホスト）での通しの確かめと README の「セキュリティ」で確認する。なお、ホストを探す順と、コンテナの中なら待ち受けの既定を 0.0.0.0 にする判定は line のコードが持つので視野の中
+  - item: OS のプロセス・シグナル・ファイルシステムの振る舞い（プロセスグループごとに止めたときの効き方、パーミッションとシンボリックリンクの扱い、Windows で実行中の exe を退けて置けること、$XDG_RUNTIME_DIR の権限）
+    reason: OS ごとに違い、ソースから観測できない。代わりに、各 OS での通しの確かめと、CI の OS ごとのビルドとテストで確認する。naisen がどのシグナルを送るか・どの権限で作るかは視野の中
+  - item: 相手側で実行されるコマンドとシェルそのものの振る舞いと、OS が決めるコンソールのコードページの値
+    reason: naisen の外のプログラムで、何が実行されるかは利用者が決める。出力の文字コードの変換（UTF-8 でなければコードページとみなして直す）と NAISEN_SHELL の解釈は remote-exec のコードが持つので視野の中。代わりに、実行の受入基準のテストで、渡し方・止め方・出力と終了コードの返し方を確認する
+  - item: ブラウザー自身の描画と、ドラッグ&ドロップの API の実装の差（ウィンドウの外へ受け取れるのが Edge・Chrome だけであることなど）
+    reason: ブラウザーの内部は観測できない。起動するブラウザーの選び方と gui.html の操作は console のコードが持つので視野の中。代わりに gui の画面を実機で確かめる（AI の目視と画面の写し）
   - item: GitHub Releases の配信（置かれるファイルの実在、ネットワークの到達、プロキシ）
     reason: 外部サービスの内部の振る舞いで観測できない。代わりに self-update のテストで、取得元を差し替えて（NAISEN_RELEASE_URL）確かめる
   - item: GitHub Actions のワークフロー（.github/workflows/build.yml）
     reason: sdh が読めない設定ファイルで、実行は GitHub の上で起きる。代わりに CI の実行結果（テスト・ビルド・Releases への公開）で確認する
   - item: Claude Code のプラグインの配布物（.claude-plugin/・skills/naisen/SKILL.md）
-    reason: コードではなく、Claude Code が読む使い方の文書。Claude Code がどう解釈するかは観測できない。代わりに、文書のコマンドの書き方が README と同じかを人と AI レビュアーが読んで確かめる
+    reason: 作り直しの範囲には入る（STORY-0001）が、コードではなく Claude Code が読む使い方の文書で、Claude Code がどう解釈するかは観測できない。console のコマンドの書き方を変えたときは同じ変更で SKILL.md を直し、README の使い方の節と SKILL.md のコマンドが一致することを、人と AI レビュアーが読んで確かめる
   - item: 外部のライブラリ（golang.org/x/term・golang.org/x/sys）の内部の振る舞い
     reason: 依存先の内部で、観測しない。代わりに使う側のテストで確認する
