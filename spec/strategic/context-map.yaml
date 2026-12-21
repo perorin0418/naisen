@@ -4,8 +4,9 @@ purpose: koya の隔離コンテナの中と外（ホスト）で、確かめた
 background: |
   koya のコンテナは、ホストから隔離して作業するためのもの。ところが作業の途中で、ホストにしかない道具（ビルドの環境・認証済みのコマンド・GUI）や
   ファイルを使いたくなることがある。隔離をまるごと外さずに、その場だけ、確かめた相手との間でコマンドとファイルをやり取りできるようにするのが naisen。
-  今の版（v0.4.x）は使いながらその場の流れで作り足してきたため、作りが入り組んでいる（例：受け手が遅い 1 つの依頼が通話全体を止める不具合を、後から流量制御で直した）。
-  機能はそのままに、仕様から作り直して、直しやすく確かめやすい形にする。
+  今の版（v0.4.x）は、使いながらその場の流れで作り足してきたため、仕様書（README）とコードが揃っていない。どこに何があるかが仕様から追えず、
+  ふるまいの決まり（例：終了コードの値、一覧を見せる条件）がコードの中にしか無い。
+  機能は今のまま残し、仕様書とコードを揃えるために、仕様から作り直す（STORY-0001 の問いの答え）。
 contexts:
   - name: line
     title: 内線
@@ -27,86 +28,98 @@ contexts:
     layers: [domain, infrastructure]
   - name: console
     title: 利用者の操作口
-    layers: [application, presentation]
+    layers: [application, infrastructure, presentation]
   - name: self-update
     title: 更新
     layers: [domain, application, infrastructure]
 relations:
-  # 通信路はどの仕事にも同じ形の「流れ」を貸す。業務の言葉を持たないので、公開した決まった形で提供する
+  # 通信路は、通話が始まった後の 1 本の接続の上に、決まった形の「流れ」を貸す。業務の言葉を持たない
   - id: REL-0001-TRANSPORT-LINE
     upstream: transport
     downstream: line
     pattern: open-host-service
     carries: [Stream]
-    rationale: AI が決めた：内線は、接続を作り、着信の確かめと切断を通信路の流れの上で行う。通信路は内線の言葉（番号・確認コード）を知らずに済むよう、決まった形（流れの開始・データ・終わり・取り消し）だけを出す
+    rationale: AI が決めた：内線は、最初の取り交わし（発信・問い合わせ・応答・断り・通信の版）を通信路の外で、版によらない形のまま行い（ADR-0001）、通話が始まった後の接続を通信路に渡して多重化させる。切るときは通信路の流れの上で知らせる。通信路は内線の言葉（番号・確認コード）を知らずに済むよう、流れの決まった形（始まり・データ・終わり・取り消し・結果）だけを出す
   - id: REL-0002-TRANSPORT-EXEC
     upstream: transport
     downstream: remote-exec
     pattern: open-host-service
     carries: [Stream]
-    rationale: AI が決めた：コマンドの実行は、標準入出力を依頼ごとの流れで運ぶ。流量の制御は通信路が持ち、実行は流れを読み書きするだけにする（遅い依頼が他を止めないことを、通信路だけで確かめられるようにするため）
+    rationale: AI が決めた：コマンドの実行は、標準入出力と結果（終了コード）を流れで運ぶ。流量の制御は通信路が持ち、実行は流れを読み書きするだけにする（遅い依頼が他を止めないことを、通信路だけで確かめられるようにするため）
   - id: REL-0003-TRANSPORT-FILE
     upstream: transport
     downstream: file-transfer
     pattern: open-host-service
     carries: [Stream]
-    rationale: AI が決めた：ファイルのやり取りは、まとめたファイルの中身を依頼ごとの流れで運ぶ。理由は REL-0002 と同じ
+    rationale: AI が決めた：ファイルのやり取りは、まとめたファイルの中身と一覧を流れで運ぶ。理由は REL-0002 と同じ
   - id: REL-0004-TRANSPORT-FORWARD
     upstream: transport
     downstream: port-forward
     pattern: open-host-service
     carries: [Stream]
-    rationale: AI が決めた：TCP の転送は、接続ごとに 1 つの流れを使う。理由は REL-0002 と同じ
-  # 相手にできることの限りは、依頼を受ける 3 つの仕事と、それを取り交わす内線に、同じ判断を貸す
+    rationale: AI が決めた：TCP の転送は、転送する接続ごとに 1 つの流れを使う。理由は REL-0002 と同じ
+  - id: REL-0014-TRANSPORT-CONSOLE
+    upstream: transport
+    downstream: console
+    pattern: open-host-service
+    carries: [Stream]
+    rationale: AI が決めた：単発コマンドと gui は、制御ソケットを通って通話中のプロセスに頼み、通話中のプロセスはそれを通話の流れにそのまま中継する。制御ソケットの上も同じ流れの形を使い、中継で中身を解釈しない
+  # 相手にできることの限りは、取り交わす内線・見せる操作口・依頼を受ける 3 つの仕事に、同じ規則を貸す
   - id: REL-0005-PERMISSION-LINE
     upstream: permission
     downstream: line
     pattern: customer-supplier
     carries: [Grant]
-    rationale: ストーリー STORY-0001 から（確かめた相手とだけ）：着信の確かめのときに、お互いの「相手がこちらでできること」を取り交わして見せる。中身の書き方と読み方は permission が決め、内線はそのまま運ぶ
+    rationale: ストーリー STORY-0001 から（確かめた相手とだけ）：通話の始めの取り交わし（発信と応答）で、お互いの「相手にできること」を運ぶ。発信側の限りは着信の確かめの画面に、受ける側の限りは応答で発信側に届く。中身の書き方と読み方は permission が決め、内線はそのまま運ぶ
   - id: REL-0006-PERMISSION-EXEC
     upstream: permission
     downstream: remote-exec
     pattern: customer-supplier
     carries: [Grant, CommandWords]
-    rationale: ストーリー STORY-0001 から：頼まれたコマンドを実行してよいかは permission が判断し、--allow-cmd のときは permission が分けた語のまま、シェルを通さずに実行する。語の分け方を 2 か所に持たないため、実行は分けた語を受け取るだけにする
+    rationale: ストーリー STORY-0001 から：頼まれたコマンドを実行してよいかは permission が判断し、--allow-cmd のときは permission が分けた語のまま、シェルを通さずに実行する。語の分け方を 2 か所に持たないため、実行は分けた語を受け取るだけにする。断ったときに終了コードを 126 にするのは remote-exec
   - id: REL-0007-PERMISSION-FILE
     upstream: permission
     downstream: file-transfer
     pattern: customer-supplier
     carries: [Grant]
-    rationale: ストーリー STORY-0001 から：送る・受け取る・一覧を見せてよいかは permission が判断する（一覧は send か get を許していれば見せる、という依頼の間の関係も permission が持つ）
+    rationale: ストーリー STORY-0001 から：送る・受け取る・一覧を見せてよいかは permission が判断する（一覧は send か get を許していれば見せる、という依頼の種類の間の関係も permission が持つ）
   - id: REL-0008-PERMISSION-FORWARD
     upstream: permission
     downstream: port-forward
     pattern: customer-supplier
     carries: [Grant]
     rationale: ストーリー STORY-0001 から：相手から頼まれて、こちらから TCP でつないでよいかは permission が判断する
-  # 操作口は、各仕事の結果を利用者に見せるだけ。言葉は上流のものをそのまま使う
+  - id: REL-0015-PERMISSION-CONSOLE
+    upstream: permission
+    downstream: console
+    pattern: conformist
+    carries: [Grant]
+    rationale: AI が決めた：--allow・--allow-cmd の書き方の読み方と、「相手にできること」の表示の文（send・get に伴う一覧を含む）は permission が決める。操作口はコマンドラインからそのまま渡し、返った文をそのまま出す。見せる文と判断が同じ規則から出るようにするため（FLOW-0002）
+  # 操作口は、利用者の入力を各仕事の頼み方に直し、結果をそのまま見せる。言葉と判断は上流のものを使う
   - id: REL-0009-LINE-CONSOLE
     upstream: line
     downstream: console
     pattern: conformist
     carries: [CallInfo, Grant]
-    rationale: AI が決めた：操作口は、内線の状態（番号・相手・確認コード・お互いにできること）をそのまま表示し、番号の選び方などの判断は持たない
+    rationale: AI が決めた：操作口は、内線の状態（番号・相手・作業ディレクトリ・確認コード・お互いにできること・話し中などの状態）をそのまま表示する。着信の確かめの答え（受ける・断る）を利用者から聞いて内線に返すのも操作口だが、受けるかどうかの判断の材料と期限（15 分）は内線が決める
   - id: REL-0010-EXEC-CONSOLE
     upstream: remote-exec
     downstream: console
     pattern: conformist
-    carries: [ExitStatus, OutputText]
-    rationale: AI が決めた：単発コマンドの終了コードと出力は、相手側の実行の結果をそのまま返す（加工すると、スクリプトや Claude Code が結果で判断できなくなる）
+    carries: [ExitStatus, OutputText, InputText]
+    rationale: AI が決めた：操作口は、頼むときはコマンドラインと標準入力を remote-exec の頼み方のまま渡し、終了コードと出力は相手側の実行の結果をそのまま返す（加工すると、スクリプトや Claude Code が結果で判断できなくなる）
   - id: REL-0011-FILE-CONSOLE
     upstream: file-transfer
     downstream: console
     pattern: conformist
-    carries: [Listing]
+    carries: [Listing, RemotePath]
     translations:
       - id: TR-0001-LISTING-LOCAL-TIME
         value: Listing
         source: raw
-        from: { time_zone: utc }
-        to:   { time_zone: local }
-        rationale: AI が決めた：一覧の更新日時は、相手と時刻の帯が違っても比べられるよう、運ぶ間は UTC の時刻で持ち、見せるときに見る人（こちら側）の時刻に直す（README の「更新日時（こちらの時刻）」のとおり）
+        from: { time: unix_seconds }
+        to:   { time: local_minutes }
+        rationale: AI が決めた：一覧の更新日時は、時刻の帯によらない UNIX 時刻の秒で運び、naisen ls の画面では、表示するプロセスの時刻の帯で分までにして出す（今の表示と README の「更新日時（こちらの時刻）」のとおり）。--json では UNIX 時刻の秒のまま出す
   - id: REL-0012-FORWARD-CONSOLE
     upstream: port-forward
     downstream: console
