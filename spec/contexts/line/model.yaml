@@ -1,0 +1,108 @@
+format: sdh/model@1
+context: line
+value_objects:
+  - name: Number
+    convention: { range: "1-49", port: base_7650_plus_number }
+  - name: ConfirmCode
+    convention: { digits: 4, zero_padded: "true", source: crypto_random }
+  - name: ProtocolVersion
+    convention: { value: "4" }
+  - name: CallInfo
+    convention: { confirm_code_digits: 4, fields: user_host_os_workdir_profile_number_grant }
+  - name: Grant
+    convention: { format: grant_v1 }
+  - name: WorkDir
+    convention: { path_style: native_absolute }
+aggregates:
+  - name: Line
+    root: Line
+    states: [waiting, ringing, in_call, closed]
+    terminal: [closed]
+    invariants:
+      - id: INV-0101-ONE-CALL
+        statement: 1 つの内線が同時に通話する相手は 1 つだけ。呼び出し中か通話中に来た着信（問い合わせを除く）は「話し中です」と断る
+        rationale: 今の版のふるまいを残す（STORY-0001 の問い：今の機能をすべて残す）。通話ごとに別の内線を起動すれば複数の koya と話せるので、1 つの内線を 1 つの通話に限って、どの相手の依頼かを取り違えないようにする
+      - id: INV-0102-NUMBER-RANGE
+        statement: 番号は 1〜49。番号 N の内線は TCP の 7650+N で待ち受ける。番号を指定しなければ、待ち受けのポートと制御ソケットの両方を取れた最小の番号を使う。発信の内線は制御ソケットだけで番号を取る
+        rationale: 今の版のふるまいを残す。ホストとコンテナが同じ番号の空間（ポート）を分け合うので、範囲と対応を決めておく
+      - id: INV-0103-VERSION-MATCH
+        statement: 最初の取り交わしで通信の版が違えば、受ける側は「通信の版が違います」と知らせて断る。発信側も、応答の版が違えば通話を始めない
+        rationale: ADR-0001 から。版が違うまま通話すると、やり取りを読み違えて誤った操作をしうる。今の版は発信側が応答の版を確かめていなかったので、両側で確かめるようにする
+      - id: INV-0104-RING-TIMEOUT
+        statement: 着信の確かめは 15 分で打ち切り、断る。発信側は応答を 15 分 15 秒まで待つ。発信側が先に切ったら、着信の確かめをやめる
+        rationale: 今の版のふるまいを残す。席を外した利用者の内線が、いつまでも話し中のまま残らないようにする
+      - id: INV-0105-CONFIRM-CODE
+        statement: 確認コードは発信のたびに暗号の乱数で 0〜9999 から選び、前を 0 で埋めた 4 桁にする。発信側の画面と、受ける側の着信の確かめの画面に同じ値を出す。naisen は照らし合わせず、人が見比べる
+        rationale: ストーリー STORY-0001 から（確かめた相手とだけ）。FLOW-0005 の通しの約束を内線の側で守る。推測できる値だと、見比べる意味が無くなる。乱数が取れないときに固定の値（今の版は 0000）を使うのはやめ、発信をやめる（AI が決めた：固定の値は見比べの意味を無くすため）
+      - id: INV-0106-AUTO-ANNOUNCE
+        statement: 自動で取る内線（--auto）は、起動のときに「自動で取ります（このポートに届く誰からの着信も、確かめずに受けます）」と必ず出す。受けたときは相手と作業ディレクトリを出す
+        rationale: ADR-0003 から。確かめずに受けることを、利用者が必ず知っているようにする
+      - id: INV-0107-PROBE-NOT-CALL
+        statement: 電話帳の問い合わせ（TCP の問い合わせと UDP の問い合わせ）には、版によらず、待ち受けの情報と今の状態を答えるだけで、着信にしない
+        rationale: 今の版のふるまいを残す。版が違う内線も電話帳に「版が違う」と出せるようにする（ADR-0001）
+      - id: INV-0108-HANDSHAKE-OUTSIDE-TRANSPORT
+        statement: 最初の取り交わしは、今の版と同じ枠（ヘッダーの長さ・データの長さ・JSON のヘッダー）で、通信路の多重化を始める前に行う。受けてから接続を通信路に渡す
+        rationale: ADR-0001 から。版が違う相手とも、断りの知らせを読み合えるようにする
+    commands:
+      - name: open_line
+      - name: receive_call
+        emits: [CallRinging]
+        from: [waiting]
+        to: ringing
+      - name: answer
+        emits: [CallAnswered]
+        from: [ringing]
+        to: in_call
+      - name: decline
+        from: [ringing]
+        to: waiting
+      - name: end_call
+        emits: [CallEnded]
+        from: [in_call]
+        to: waiting
+      - name: end_call_and_close
+        emits: [CallEnded]
+        from: [in_call]
+        to: closed
+      - name: close_line
+        from: [waiting]
+        to: closed
+  - name: OutgoingCall
+    root: OutgoingCall
+    states: [dialing, in_call, closed]
+    terminal: [closed]
+    invariants:
+      - id: INV-0109-HOST-SEARCH
+        statement: かける先のホストは、引数、NAISEN_HOST、コンテナの中なら host.containers.internal・host.docker.internal・127.0.0.1、ホストなら 127.0.0.1 の順に試し、つながらないときだけ次へ進む。断られたときは次へ進まない
+        rationale: 今の版のふるまいを残す。コンテナの実行環境（podman・docker）ごとにホストの名前が違うので、利用者が名前を知らなくてもかけられるようにする
+      - id: INV-0110-AUTO-PICK
+        statement: 番号を省いてかけるときは、電話帳を引き、空いていて版が同じ内線がちょうど 1 つのときだけ、そこにかける。0 か 2 つ以上なら電話帳を出してかけない
+        rationale: 今の版のふるまいを残す。どの内線にかけたかを利用者が取り違えないよう、選べるときだけ自動で選ぶ
+    commands:
+      - name: place_call
+        emits: [CallPlaced]
+      - name: connected
+        emits: [CallAnswered]
+        from: [dialing]
+        to: in_call
+      - name: give_up
+        from: [dialing]
+        to: closed
+      - name: hang_up
+        emits: [CallEnded]
+        from: [in_call]
+        to: closed
+events:
+  - name: CallPlaced
+  - name: CallRinging
+  - name: CallAnswered
+  - name: CallEnded
+policies:
+  - id: POL-0101-BIND-DEFAULT
+    name: BindDefault
+    statement: 待ち受けのアドレスは --bind、NAISEN_BIND、127.0.0.1 の順に決める。どちらも無く、--auto でコンテナの中（環境変数 container があるか /.dockerenv か /run/.containerenv がある）なら 0.0.0.0 にする
+    rationale: 今の版のふるまいを残す。ホストでは外から届かないようにし、コンテナの中ではポートを公開したときにホストから届くようにする（ADR-0002・ADR-0003）
+  - id: POL-0102-CALL-END-REASON
+    name: CallEndReason
+    statement: 通話が終わった理由は、こちらから切ったら「電話を切りました」、相手が切ったら「相手が電話を切りました」、接続が読めなくなったら「通話が切れました」とし、最初についた理由だけを残す。終わったら通信路のすべての流れを閉じる
+    rationale: 今の版のふるまいを残す。単発コマンドや gui が、通話が終わった理由を同じ言葉で知らせられるようにする

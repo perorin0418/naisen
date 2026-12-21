@@ -1,0 +1,58 @@
+format: sdh/model@1
+context: self-update
+value_objects:
+  - name: ReleaseVersion
+    convention: { format: vMAJOR.MINOR.PATCH, compare: numeric_triplet }
+  - name: AssetName
+    convention: { pattern: "naisen_<version without v>_<goos>_<goarch>.(tar.gz|zip)" }
+  - name: Checksum
+    convention: { algorithm: sha256, file: checksums.txt, line: hex_two_spaces_name }
+aggregates:
+  - name: Update
+    root: Update
+    states: [resolving, downloading, replacing, updated, not_needed, failed]
+    terminal: [updated, not_needed, failed]
+    invariants:
+      - id: INV-0801-ASSET-CONTRACT
+        statement: リリースのビルドスクリプトが作るファイルの名前・形（Windows は zip、ほかは tar.gz）・checksums.txt の行の形と、self-update が探す名前・形は一致する。版の名前に _ を含めない。リリースのタグは v と版
+        rationale: field.md・strategy.md から。CI は視野外なので、スクリプトと self-update の約束をここで守る
+      - id: INV-0802-CHECKSUM-MUST-MATCH
+        statement: 取ったファイルの SHA-256 が checksums.txt の値と違えば、置き換えない
+        rationale: 今の版のふるまいを残す。壊れたファイルやすり替えられたファイルで naisen を置き換えない
+      - id: INV-0803-SAFE-REPLACE
+        statement: 置き換えは、同じディレクトリに一時のファイルを書いてから名前を付け替える。途中で失敗しても元のファイルは壊れない。Windows では実行中の exe を .old に退けてから置き、置けなければ元に戻す。.old は次の起動で消す
+        rationale: 今の版のふるまいを残す。更新に失敗して naisen が使えなくなるのを防ぐ
+      - id: INV-0804-CHECK-EXIT
+        statement: --check は、今の版がリリースの最新版以上なら 0、新しい版があるか今の版が比べられない形（(devel) など）なら 1、取得の失敗も 1
+        rationale: 今の版のふるまいを残す（README の「あれば終了コード 1」）。スクリプトが更新の要否を判断する
+      - id: INV-0805-VERSION-COMPARE
+        statement: 版は、先頭の v を除き、- か + より前を「数.数.数」として比べる。-f が無く同じ版なら置き換えない。--version が無く、今の版がリリースより新しければ置き換えない
+        rationale: 今の版のふるまいを残す。手元で作った新しい版を、うっかり古い版で上書きしない
+    commands:
+      - name: start
+      - name: found
+        from: [resolving]
+        to: downloading
+      - name: up_to_date
+        from: [resolving]
+        to: not_needed
+      - name: verified
+        from: [downloading]
+        to: replacing
+      - name: replaced
+        from: [replacing]
+        to: updated
+      - name: fail_resolve
+        from: [resolving]
+        to: failed
+      - name: fail_verify
+        from: [downloading]
+        to: failed
+      - name: fail_replace
+        from: [replacing]
+        to: failed
+policies:
+  - id: POL-0801-SOURCE
+    name: ReleaseSource
+    statement: 取得元は NAISEN_RELEASE_URL（末尾の / を除く）、無ければ https://github.com/perorin0418/naisen/releases。最新版は latest/download/checksums.txt、指定した版は download/<版>/checksums.txt から決める
+    rationale: 今の版のふるまいを残す。テストで取得元を差し替えられるようにする（field.yaml の視野外の代わりの確かめ方）

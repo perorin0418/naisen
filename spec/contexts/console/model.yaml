@@ -1,0 +1,31 @@
+format: sdh/model@1
+context: console
+policies:
+  - id: POL-0701-NO-BUSINESS-DECISION
+    name: ConsoleIsThin
+    statement: 操作口は、利用者の入力を各コンテキストの頼み方に直し、結果をそのまま見せるだけにする。依頼を通すか、どこに置くか、どの番号を使うかなどの判断は持たない。入口（cmd/naisen）は各コンテキストを組み立て、依頼の種類ごとの受け手を通信路に登録する
+    rationale: 戦略設計（REL-0009〜REL-0015 の conformist と strategy.md）から。仕様書とコードを揃える（STORY-0001 の問い）ため、判断の置き場所を仕様の 1 か所に決める
+  - id: POL-0702-LINE-CHOICE
+    name: LineChoice
+    statement: 単発コマンドが使う電話は、--line、NAISEN_LINE の順。どちらも無ければ、このマシンで通話中の電話がちょうど 1 つならそれ。2 つ以上なら一覧を出して選ばせ、通話中が無ければ「通話中ではありません」で 255
+    rationale: 今の版のふるまいを残す。ホストで複数の koya と話していても、取り違えずに頼めるようにする
+  - id: POL-0703-CONTROL-SOCKET-OWNER-ONLY
+    name: ControlSocketOwnerOnly
+    statement: 制御ソケットは、NAISEN_SOCK_DIR、無ければ Windows 以外は XDG_RUNTIME_DIR か一時ディレクトリ、Windows は一時ディレクトリの下の naisen-<ユーザー名>/<番号>.sock に置く。ディレクトリは所有者だけ（0o700）、ソケットも所有者だけ（0o600）にする。既にあるディレクトリが所有者だけになっていなければ、所有者だけに直す（直せなければ起動しない）。生きている制御ソケットの番号は使わず、死んだソケットのファイルは消してから使う
+    rationale: ストーリー STORY-0001 から（隔離を保ったまま）。同じマシンのほかのユーザーが、通話中のプロセスに依頼を差し込めないようにする。今の版は既にあるディレクトリを直していなかった（AI が決めた：所有者だけにする約束を守るため、ここは今の版からの変更）
+  - id: POL-0704-GUI-ACCESS
+    name: GuiAccess
+    statement: gui の Web サーバーは 127.0.0.1 の空いているポートで待ち、URL に暗号の乱数 16 バイトの合言葉（トークン）を付ける。すべての要求で Host が 127.0.0.1:ポート と同じかを確かめ、API とダウンロードは合言葉を定数時間で比べる。答えはキャッシュさせない
+    rationale: 今の版のふるまいを残す。同じマシンのほかのプログラムや、ブラウザーで開いたほかのページから、gui を通して相手のファイルを読めないようにする
+  - id: POL-0705-GUI-LIFETIME
+    name: GuiLifetime
+    statement: gui は、Ctrl-C か、ウィンドウを閉じた知らせの後 5 秒を超えて要求が来ないときだけ終わる。電話のプロセスが終わっても終わらない。ウィンドウは Edge か Chrome のアプリモードで開き、無ければ既定のブラウザー。画面が無い環境では開かずに URL を出す
+    rationale: 今の版のふるまいを残す。最小化しても終わらず、閉じれば終わるようにする
+  - id: POL-0706-INTERRUPT
+    name: Interrupt
+    statement: 単発コマンドの 1 回目の Ctrl-C は依頼を取り消し、2 回目はすぐ 130 で終わる。対話プロンプトの Ctrl-C は、実行中の依頼があれば取り消し、無ければ「電話を切るには bye」と出すだけ
+    rationale: 今の版のふるまいを残す。うっかり電話を切らないようにし、止まらない依頼は強く止められるようにする
+  - id: POL-0707-PEER-NOTICE
+    name: PeerNotice
+    statement: 相手からの依頼の知らせ（各コンテキストが決めた文）は、受けた側の電話のプロセスの標準エラー出力に「← …」の形で出す
+    rationale: 今の版のふるまいを残す

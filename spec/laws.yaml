@@ -1,0 +1,29 @@
+format: sdh/laws@1
+laws:
+  - id: LAW-0001-DOMAIN-NO-PROCESS
+    title: ドメイン層はプロセスを起動しない
+    forbid:
+      kind: relation
+      subject: { layer: domain }
+      predicate: imports_external
+      object: { target: os/exec }
+    rationale: 業務の決まり（終了コードの決め方・許すコマンドの判定・置き先の決め方）を、プロセスやファイルを使わずにテストで確かめられるようにする。外の部品を組むのは infrastructure 層に寄せる
+    question: ドメイン層がプロセスを起動する理由は何ですか。infrastructure 層に置けない事情がありますか
+  - id: LAW-0002-DOMAIN-NO-NETWORK
+    title: ドメイン層はネットワークに触れない
+    forbid:
+      kind: relation
+      subject: { layer: domain }
+      predicate: imports_external
+      object: { target: net }
+    rationale: LAW-0001 と同じ。通信路の決まり（流量・流れの番号）も、接続を使わずにテストで確かめられるようにする
+    question: ドメイン層が net を使う理由は何ですか。infrastructure 層に置けない事情がありますか
+  - id: LAW-0003-APP-NO-PROCESS
+    title: application 層はプロセスを起動しない
+    forbid:
+      kind: relation
+      subject: { layer: application }
+      predicate: imports_external
+      object: { target: os/exec }
+    rationale: application 層は手順だけを持ち、プロセスの起動・止め方（OS ごとに違う）は infrastructure 層に寄せる。視野外の OS の振る舞いとの境目を、infrastructure 層の 1 か所にするため
+    question: application 層がプロセスを起動する理由は何ですか。infrastructure 層に置けない事情がありますか

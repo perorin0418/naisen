@@ -1,0 +1,38 @@
+format: sdh/model@1
+context: permission
+value_objects:
+  - name: Grant
+    convention: { format: grant_v1 }
+  - name: RequestKind
+    convention: { values: run_send_get_ls_forward }
+  - name: AllowedCommand
+    convention: { split: sh_quoting }
+  - name: CommandWords
+    convention: { split: sh_quoting }
+aggregates:
+  - name: AccessPolicy
+    root: AccessPolicy
+    invariants:
+      - id: INV-0201-DEFAULT-ALLOW-ALL
+        statement: --allow も --allow-cmd も無ければ、すべての依頼を許す。--allow none は何も許さない。none はほかの名前と一緒に書けない
+        rationale: ADR-0004 から（人の答え：今どおりすべて許す）
+      - id: INV-0202-LS-WITH-SEND-GET
+        statement: 一覧（ls）は、ls・send・get のどれかを許していれば見せる
+        rationale: 今の版のふるまいを残す。gui で一覧を見ながら送る・受け取るため
+      - id: INV-0203-ALLOW-CMD-NEEDS-RUN
+        statement: --allow を書いて run を入れずに --allow-cmd を使うと、起動のときに誤りにする。--allow を省いて --allow-cmd だけなら、依頼の種類は限らず run のコマンドだけを限る
+        rationale: 今の版のふるまいを残す。許していない run のためのコマンドを書く、という矛盾した指定を起動の前に止める
+      - id: INV-0204-CMD-PREFIX
+        statement: --allow-cmd で限っているときの run は、頼まれたコマンドラインを語に分け、許したコマンドの語の並びで始まるときだけ通す。コマンド名は、Windows 以外は文字どおり、Windows は大文字と小文字と末尾の .exe を区別せずに比べる
+        rationale: 今の版のふるまいを残す。git log を許せば git log -1 は通り、git push と /tmp/git は通らない
+      - id: INV-0205-NO-SHELL-META
+        statement: 語に分けるときは sh と同じ引用符の規則を使い、引用符の外の ; & | < > ( ) $ ` と改行、" の中の $ と ` 、閉じていない引用符、末尾の \ があれば断る。* と ~ は展開しない。Windows では \ をそのままの文字にする
+        rationale: 今の版のふるまいを残す。シェルを通さずに実行するので、シェルの記号でほかのコマンドを続けられないようにする
+      - id: INV-0206-RECEIVER-DECIDES
+        statement: 依頼を通すか断るかは、依頼を受ける側が自分の限りで決める。相手から届いた限りは表示だけに使う
+        rationale: ストーリー STORY-0001 から（確かめた相手とだけ）。相手が限りを偽っても、受ける側の守りは変わらない
+      - id: INV-0207-SHOWN-SAME-RULE
+        statement: 表示する「相手にできること」の文は、判定と同じ限りから作る。send か get を許して ls を書いていないときは、一覧（send・get に伴う一覧）も表示に含める。限っていなければ「何でも（run・send・get・ls・forward）」、none なら「なし」
+        rationale: FLOW-0002 の通しの約束を permission の側で守る。一覧を表示に含めるのは人の答え（出す）による。今の版は含めていなかったので、ここは今の版からの変更
+events:
+  - name: GrantDeclared

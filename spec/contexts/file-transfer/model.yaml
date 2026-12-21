@@ -1,0 +1,70 @@
+format: sdh/model@1
+context: file-transfer
+value_objects:
+  - name: RemotePath
+    convention: { path_style: receiver_native, base: receiver_workdir, home: tilde }
+  - name: Destination
+    convention: { rule: cp_like }
+  - name: Listing
+    convention: { time: unix_seconds, size: bytes_files_only, order: dirs_first_then_name_casefold }
+  - name: FileTree
+    convention: { format: tar, kinds: file_dir_symlink }
+  - name: TransferStats
+    convention: { size_unit: binary_1024 }
+aggregates:
+  - name: Transfer
+    root: Transfer
+    states: [transferring, placed, failed]
+    terminal: [placed, failed]
+    invariants:
+      - id: INV-0401-DESTINATION
+        statement: 置き先が既存のディレクトリなら、その中に元の名前で置く。そうでなければ、その名前で置く。置き先の親ディレクトリが無ければ誤りにする
+        rationale: 今の版のふるまいを残す（cp と同じ）
+      - id: INV-0402-NO-OVERWRITE
+        statement: 置く場所にすでに何かあり、上書き（-f）が無ければ、何も書かずに止める。上書きなら置き換え、ディレクトリは中身を重ねる（送られてこなかった既存のファイルは残す）
+        rationale: 今の版のふるまいを残す。うっかり上書きして作業を失わないようにする
+      - id: INV-0403-STAY-INSIDE
+        statement: 展開するときは、置き先の親ディレクトリの外に書かない。名前が絶対パス・..・. のもの、最初の項目と違う最上位の名前の下にあるものは誤りにする。シンボリックリンクをたどって外に出る書き込みも拒む
+        rationale: ストーリー STORY-0001 から（隔離を保ったまま）。相手が細工した名前で、置き先の外のファイルを書き換えられないようにする
+      - id: INV-0404-CONTENT-SAME
+        statement: 送ったファイルの中身は、置き先で 1 バイトも変わらない。シンボリックリンクはリンク先の文字列のまま作り、たどらない。通常のファイル・ディレクトリ・シンボリックリンクのほかは送らない
+        rationale: ストーリー STORY-0001 から（ファイル・ディレクトリのやり取り）。通しの流れにしなかった中身の一致を、ここで守る（strategy.md）
+      - id: INV-0405-PERMISSION
+        statement: パーミッションは送り元の値に、所有者の読み書き（ファイルは 0o600、ディレクトリは 0o700）を足したものにする。既にあるディレクトリのパーミッションは変えない。途中で作る親ディレクトリは 0o755
+        rationale: 今の版のふるまいを残す。受け取った利用者が、自分のファイルを読み書きできなくなるのを防ぐ
+      - id: INV-0406-NO-ROOT
+        statement: / や . や C:\ のような最上位そのものは送らない
+        rationale: 今の版のふるまいを残す。うっかりディスク全体を送らないようにする
+      - id: INV-0407-PARTIAL-ON-CANCEL
+        statement: 受け取りの途中で取り消されたら、途中まで書いたファイルを残し、受ける側の画面にそのことを出す
+        rationale: 今の版のふるまいを残す。消すと、上書きで重ねた既存のファイルまで失うおそれがある
+      - id: INV-0408-LISTING
+        statement: 一覧は 1 階層だけで、フォルダーが先、名前を小文字にした順。項目は名前・フォルダーか・シンボリックリンクか・大きさ（ファイルだけ。シンボリックリンクはリンク自身の大きさ）・更新日時（UNIX 時刻の秒）。リンク先がフォルダーのリンクはフォルダーとして並べる。読めない項目は除く。ディレクトリの絶対パスと区切り文字も返す
+        rationale: FLOW-0004 の通しの約束を file-transfer の側で守る。今の版のふるまいを残す
+      - id: INV-0409-ALL-FILE-WRITES-HERE
+        statement: gui のこちら側の一覧・ドロップしたファイルの受け取り・ウィンドウの外への受け取り（フォルダーは zip）も、file-transfer の手順を通す。操作口はファイルを直接書かない
+        rationale: 戦略設計（strategy.md）から。置き先の守りとパーミッションの決まりを 1 か所にする
+    commands:
+      - name: begin
+      - name: place
+        emits: [FilesPlaced]
+        from: [transferring]
+        to: placed
+      - name: fail
+        from: [transferring]
+        to: failed
+      - name: cancel
+        from: [transferring]
+        to: failed
+events:
+  - name: DirectoryListed
+  - name: FilesPlaced
+policies:
+  - id: POL-0401-NOTIFY-RECEIVER
+    name: NotifyReceiver
+    statement: 受ける側の画面に、送られてくる・受け取った・渡す・渡した・失敗したことを「← …」で出す。一覧（ls）は出さない
+    rationale: 今の版のふるまいを残す。gui が一覧を何度も読むので、一覧まで出すと画面が埋まる
+  - id: POL-0402-STATS
+    name: TransferStats
+    statement: 送った・受け取った結果は「N ファイル、大きさ」で表す。大きさは 1024 未満なら B、それ以上は 1024 で割って小数 1 桁の KiB・MiB・GiB・TiB・PiB・EiB
+    rationale: 今の版のふるまいを残す

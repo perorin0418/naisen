@@ -1,0 +1,78 @@
+format: sdh/model@1
+context: remote-exec
+value_objects:
+  - name: ExitStatus
+    convention: { range: "0-255_on_unix_caller", denied: "126", cannot_start: "127", cancelled: "130", signaled: "143", naisen_failure: "255" }
+  - name: OutputText
+    convention: { encoding: utf8_if_windows_else_raw, streams: stdout_stderr_separate }
+  - name: InputText
+    convention: { encoding: raw }
+  - name: WorkDir
+    convention: { path_style: native_absolute, home: tilde }
+  - name: ShellCommand
+    convention: { shell: sh_c_or_cmd_c_or_naisen_shell }
+aggregates:
+  - name: Execution
+    root: Execution
+    states: [starting, running, finished]
+    terminal: [finished]
+    invariants:
+      - id: INV-0301-EXIT-CODES
+        statement: 実行の結果の数は、コマンドが終わればその終了コード、run を許していないか許していないコマンドなら 126、naisen がプロセス（シェルそのもの、または --allow-cmd で直接動かすコマンド）を起動できない・作業ディレクトリに移れないなら 127、取り消したら 130、シグナルで終わったらシグナルの種類によらず 143、標準入力の口を作れないなど naisen の失敗なら 255。頼む側では、Ctrl-C で取り消したら 130、通話中の電話が無い・通話が切れたら 255、書き方の誤りは 2
+        rationale: FLOW-0001 の通しの約束を remote-exec の側で守る。値は今の版のふるまいを残す
+      - id: INV-0302-STDIN-UNCHANGED
+        statement: 頼む側の標準入力は、naisen run に -n を付けず、標準入力が端末でないときだけ渡す。届いた順に、1 バイトも変えずにコマンドの標準入力に書き、終わり（EOF）で閉じる。それ以外のときは、コマンドの標準入力をすぐに閉じる
+        rationale: FLOW-0003 から（逆向きの入力は通しの流れの照合の外なので、ここで守る）。パイプで渡すデータを壊さないため
+      - id: INV-0303-OUTPUT-SEPARATE
+        statement: 標準出力と標準エラー出力は分けたまま、それぞれ出した順に、頼む側の標準出力と標準エラー出力に返す
+        rationale: FLOW-0003 から。スクリプトが標準出力だけを読めるようにする
+      - id: INV-0304-OUTPUT-CONVERT-WINDOWS-ONLY
+        statement: 出力の文字コードを直すのは、受ける側が Windows で、コンソールの出力のコードページ（取れなければ ANSI のコードページ）が UTF-8（65001）でないときだけ。受け取ったまとまりごとに、正しい UTF-8 ならそのまま（最後の切れた文字は次へ持ち越す）、そうでなければコードページの文字として UTF-8 に直す（2 バイト文字の 1 バイト目だけなら持ち越す）。直せなければ元のバイトのまま返す。標準出力と標準エラー出力は別々に直す
+        rationale: FLOW-0003 の通しの約束を remote-exec の側で守る。今の版のふるまいを残す
+      - id: INV-0305-STOP-WHOLE-GROUP
+        statement: 取り消したときは、Windows 以外ではプロセスグループごと止め、Windows では起動したプロセスを止める。コマンドが終わった後、子のプロセスが出力を握ったままでも、待つのは 3 秒まで
+        rationale: 今の版のふるまいを残す。Ctrl-C で、相手側に孫のプロセスが残らないようにする
+      - id: INV-0306-ALLOWED-NO-SHELL
+        statement: --allow-cmd で限っているときは、permission が分けた語のまま、シェルを通さずに、受ける側の PATH から探して実行する（語に区切り文字を含めば、そのパスを使う）
+        rationale: REL-0006 から。語の分け方を permission の 1 か所に持つ
+    commands:
+      - name: request
+      - name: launch
+        from: [starting]
+        to: running
+      - name: refuse
+        emits: [CommandFinished]
+        from: [starting]
+        to: finished
+      - name: fail_to_launch
+        emits: [CommandFinished]
+        from: [starting]
+        to: finished
+      - name: produce_output
+        emits: [OutputProduced]
+        from: [running]
+        to: running
+      - name: exit
+        emits: [CommandFinished]
+        from: [running]
+        to: finished
+      - name: cancel
+        emits: [CommandFinished]
+        from: [running]
+        to: finished
+events:
+  - name: CommandFinished
+  - name: OutputProduced
+policies:
+  - id: POL-0301-SHELL
+    name: ShellSelection
+    statement: シェルは、NAISEN_SHELL があれば空白で分けた語の後にコマンドラインを付けたもの、無ければ Windows 以外は sh -c、Windows は cmd /C。Windows でシェルが cmd なら、コマンドラインを /S /C "…" の形に固定する
+    rationale: 今の版のふるまいを残す。利用者が pwsh などを選べるようにする
+  - id: POL-0302-CHECK-BEFORE-LAUNCH
+    name: CheckBeforeLaunch
+    statement: 受ける側は、permission の判断を、プロセスを起動する前に行う。断ったら起動しない
+    rationale: 断ったコマンドが一瞬でも動かないようにする（ストーリー STORY-0001：確かめた相手とだけ）
+  - id: POL-0303-NOTIFY-RECEIVER
+    name: NotifyReceiver
+    statement: 受ける側の画面に「← 相手が実行：コマンド」、断ったときは「← 相手の実行を断りました：コマンド（理由）」を出す
+    rationale: 今の版のふるまいを残す。受ける側の利用者が、自分のマシンで何が動いたかを知る
