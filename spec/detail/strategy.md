@@ -1,7 +1,7 @@
 ---
 format: sdh/detail@1
 derives_from:
-  - { id: STORY-0001, blob: 2c87521064541b80c96bace0a9a8a954986468d5 }
+  - { id: STORY-0001, blob: 1d9c99cb539e04fe827326a27c3414a5f2afa230 }
 ---
 # 戦略設計（strategy）の詳細
 
