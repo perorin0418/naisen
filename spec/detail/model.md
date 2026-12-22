@@ -80,3 +80,11 @@ derives_from:
 - リリースのビルドスクリプトと self-update の名前の約束（INV-0801）、self-update --check の終了コード（INV-0804）を受入基準にする。
 - Claude Code のプラグイン（SKILL.md）と README のコマンドの一致は、実装と検証で確かめて記録する。
 - 視野の説明（field.yaml の視野外の 1 つ目）の「コンテナの中なら待ち受けの既定を 0.0.0.0 にする」は、--auto のときだけのこと（POL-0101・ADR-0002）。視野を次に変えるときに直す。
+
+### 並べ替えで決めたこと（実装）
+
+- 北極星（`polestars.yaml`）には登録しない。今回は、すでに動いているコードを区分に沿って並べ替えただけで、手本として選び比べた型ではないため。次に機能を足すときに、よい手本になったものを登録する。
+- 通話の通信路の口（`Channel`）と、この電話につながる網の口（`Network`・`Door`・`Incoming`）は、line の application 層に置いた。実際の TCP・UDP は line の infrastructure 層、流れの多重化は transport の infrastructure 層が受け持ち、`cmd/naisen/phone.go` が組み合わせる。
+- 最初の取り交わしの枠（`HandshakeFrame`）と通信路の枠（`Frame`）は別の型にし、バイト列の形（長さ 4 バイト 2 つと JSON）を読み書きする関数だけを共有した。版によらず変えないものと、版で変わるものを分けるため。
+- 制御ソケットの `status`・`hangup` は通信路に流さず、console の infrastructure 層で答える。相手側に送る依頼ではないため。
+- `naisen help` の文は、画面に出るふるまいなので、コードと食い違う箇所（ホストを探す順など）も変えていない。README とスキルの説明は、コードの動きに合わせて直した。
