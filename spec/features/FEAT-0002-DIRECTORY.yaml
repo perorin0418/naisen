@@ -17,7 +17,7 @@ requirements:
       context: line
       elements: [POL-0104-DIRECTORY]
   - id: REQ-0002-03-MERGE
-    ears: "LAN の問い合わせも行うとき、システムは TCP で見つけた内線と同じものを、UDP の分から除かなければならない"
+    ears: "--local も引数のホストも無いとき、システムは、NAISEN_HOST があっても UDP でも問い合わせ、番号 0 の返事を捨て、送り元と番号が同じ返事を 1 つにまとめ、 TCP で見つけた内線と同じものを、UDP の分から除かなければならない"
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
     touches:
       context: line

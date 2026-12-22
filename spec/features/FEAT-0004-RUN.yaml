@@ -19,7 +19,7 @@ requirements:
       elements: [Execution, INV-0305-STOP, INV-0301-EXIT-CODES, POL-0302-REQUESTER]
       flows: [FLOW-0001-EXIT-STATUS]
   - id: REQ-0004-03-DRAIN
-    ears: "コマンドが終わって 3 秒たっても出力を写し終えられないとき、システムは残りの出力を読むのをやめ、コマンドが 0 で終わっていれば 255、0 以外ならその値で終わらなければならない。頼む側が読まずに送る枠が空かない間は、空くか取り消されるまで結果を返してはならない"
+    ears: "コマンドが終わって 3 秒たっても出力を写し終えられないとき、システムは残りの出力を読むのをやめ、コマンドが 0 で終わっていれば 255、0 以外ならその値で終わらなければならない。頼む側が読まずに流量に空きが無い間は、空きができるか取り消されるまで結果を返してはならない"
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
     touches:
       context: remote-exec
@@ -33,7 +33,7 @@ requirements:
       elements: [Execution, OutputText, INV-0303-OUTPUT-SEPARATE]
       flows: [FLOW-0003-OUTPUT-TEXT]
   - id: REQ-0004-05-ENCODE
-    ears: "受ける側が Windows でコードページが UTF-8 でないとき、システムは、正しい UTF-8 のまとまりはそのまま、それ以外はコードページの文字として UTF-8 に直さなければならない"
+    ears: "受ける側が Windows でコードページが UTF-8 でないとき、システムは、正しい UTF-8 のまとまりはそのまま、それ以外はコードページの文字として UTF-8 に直し、直せなければ元のバイトのまま出さなければならない"
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。ホストが Windows でも出力を読めるようにする"
     touches:
       context: remote-exec
@@ -59,7 +59,7 @@ requirements:
       context: remote-exec
       elements: [Execution, POL-0303-NOTIFY-RECEIVER]
   - id: REQ-0004-09-DIRECT
-    ears: "--allow-cmd で限った側が run の依頼を受けたとき、システムは、プロセスを起動するかを許可の判断で決め、通したものだけを、分けた語のまま、シェルを通さずに実行しなければならない"
+    ears: "--allow-cmd で限った側が run の依頼を受けたとき、システムは、プロセスを起動するかを許可の判断で決め、通したものだけを、分けた語のまま、シェルを通さずに、指定した作業ディレクトリで実行しなければならない"
     rationale: "ストーリー STORY-0001 から（確かめた相手とだけ）。断ったコマンドが動かないようにする"
     touches:
       context: remote-exec
@@ -135,88 +135,98 @@ acceptance:
     given: "--auto の内線に、版 3 の枠を直接送って通話している"
     when: "run の枠で head -c 1052000 /dev/zero を頼み、流量（window）を返さずに 5 秒待ち、その後で流量を返す"
     then: "5 秒の間は result が来ず、流量を返すと code 255 の result が来る"
-  - id: AC-0004-15-OUTPUT
+  - id: AC-0004-15-DRAIN
+    requirement: REQ-0004-03-DRAIN
+    given: "--auto の内線に、版 3 の枠を直接送って通話している"
+    when: "run の枠で head -c 1052000 /dev/zero を頼み、流量を返さずに 5 秒待ち、その後で cancel の枠を送る"
+    then: "送ってから 2 秒以内に result が来て、code は 130 か 255 である"
+  - id: AC-0004-16-OUTPUT
     requirement: REQ-0004-04-OUTPUT
     given: "通話中である"
     when: "標準出力と標準エラー出力に別の文字を出すコマンドを実行する"
     then: "それぞれが naisen run の標準出力と標準エラー出力に出る"
-  - id: AC-0004-16-OUTPUT
+  - id: AC-0004-17-OUTPUT
     requirement: REQ-0004-04-OUTPUT
     given: "通話中で、相手側が Windows でない"
     when: "0〜255 のすべてのバイトを含む 5 MiB のデータを出すコマンドを実行する"
     then: "naisen run の標準出力が、1 バイトも違わない"
-  - id: AC-0004-17-ENCODE
+  - id: AC-0004-18-ENCODE
     requirement: REQ-0004-05-ENCODE
     given: "変換の部品に CP932 の変換を渡す"
     when: "UTF-8 の「日本語」を、文字の途中で 2 つに分けて書く"
     then: "「日本語」がそのまま出る"
-  - id: AC-0004-18-ENCODE
+  - id: AC-0004-19-ENCODE
     requirement: REQ-0004-05-ENCODE
     given: "変換の部品に CP932 の変換を渡す"
     when: "CP932 の「日本語」を、文字の途中で 2 つに分けて書く"
     then: "UTF-8 の「日本語」が出る"
-  - id: AC-0004-19-ENCODE
+  - id: AC-0004-20-ENCODE
     requirement: REQ-0004-05-ENCODE
     given: "変換の部品に、直せないときは元のバイトを返す CP932 の変換を渡す"
     when: "CP932 の「日」の 1 バイト目だけを書いて終える"
     then: "持ち越した 1 バイトが、そのまま出る"
-  - id: AC-0004-20-ENCODE
+  - id: AC-0004-21-ENCODE
     requirement: REQ-0004-05-ENCODE
     given: "変換の部品に、何も直せず元のバイトを返す変換を渡す"
     when: "UTF-8 でないバイトを書く"
     then: "元のバイトがそのまま出る"
-  - id: AC-0004-21-STDIN
+  - id: AC-0004-22-STDIN
     requirement: REQ-0004-06-STDIN
     given: "0〜255 のすべてのバイトを含む 5 MiB のファイルがある"
     when: "それを標準入力にして naisen run cat を実行する"
     then: "出力がファイルと 1 バイトも違わず、終了コード 0 になる"
-  - id: AC-0004-22-STDIN
+  - id: AC-0004-23-STDIN
     requirement: REQ-0004-06-STDIN
     given: "標準入力にデータがある"
     when: "naisen run -n cat を実行する"
     then: "何も出ずに終了コード 0 になる"
-  - id: AC-0004-23-STDIN
+  - id: AC-0004-24-STDIN
     requirement: REQ-0004-06-STDIN
     given: "標準入力に 5 MiB のデータがある"
     when: "naisen run true を実行する"
     then: "終了コード 0 で終わる"
-  - id: AC-0004-24-STDIN
+  - id: AC-0004-25-STDIN
     requirement: REQ-0004-06-STDIN
     given: "標準入力が端末である"
     when: "naisen run cat を実行する"
     then: "何も入力しなくても、終了コード 0 で終わる"
-  - id: AC-0004-25-SHELL
+  - id: AC-0004-26-SHELL
     requirement: REQ-0004-07-SHELL
     given: "通話中である"
     when: "naisen run -- echo \"a  b\" c を実行する"
     then: "「a b c」が出る（引用符は付け直さない）"
-  - id: AC-0004-26-SHELL
+  - id: AC-0004-27-SHELL
     requirement: REQ-0004-07-SHELL
     given: "ディレクトリ W で起動した内線と通話中で、W の下に sub があり、HOME は H である"
     when: "naisen run pwd、naisen run -C sub pwd、naisen run -C \"~\" pwd を実行する"
     then: "順に W、W/sub、H が出る"
-  - id: AC-0004-27-SHELL
+  - id: AC-0004-28-SHELL
     requirement: REQ-0004-07-SHELL
     given: "NAISEN_SHELL が「echo X」の内線と通話中である"
     when: "naisen run a b を実行する"
     then: "「X a b」が出る"
-  - id: AC-0004-28-NOTICE
+  - id: AC-0004-29-NOTICE
     requirement: REQ-0004-08-NOTICE
     given: "限っていない内線、--allow get の内線、--allow-cmd echo の内線がある"
     when: "それぞれの通話で naisen run true を実行する"
     then: "順に「← 相手が実行: true」、「← 相手の依頼を断りました: 相手は run を許していません」、「← 相手の実行を断りました: true（」で始まる文が出る"
-  - id: AC-0004-29-DIRECT
+  - id: AC-0004-30-DIRECT
     requirement: REQ-0004-09-DIRECT
     given: "--allow-cmd nosuch の内線と通話中で、相手側に nosuch というコマンドが無い"
     when: "naisen run nosuch を実行する"
     then: "終了コード 127 になる"
-  - id: AC-0004-30-DIRECT
+  - id: AC-0004-31-DIRECT
     requirement: REQ-0004-09-DIRECT
     given: "NAISEN_SHELL が「echo X」で、--allow-cmd echo の内線と通話中である"
     when: "naisen run echo a を実行する"
     then: "「a」が出る（シェルを通さない）"
-  - id: AC-0004-31-DIRECT
+  - id: AC-0004-32-DIRECT
     requirement: REQ-0004-09-DIRECT
     given: "--allow-cmd echo の内線と通話中である"
     when: "naisen run touch f を実行する"
     then: "終了コード 126 になり、f ができない"
+  - id: AC-0004-33-DIRECT
+    requirement: REQ-0004-09-DIRECT
+    given: "--allow-cmd pwd の内線と通話中で、相手の作業ディレクトリに sub がある"
+    when: "naisen run -C sub pwd を実行する"
+    then: "sub の絶対パスが出る"

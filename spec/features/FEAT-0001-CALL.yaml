@@ -15,20 +15,20 @@ requirements:
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。ホストでは外から届かないようにする（ADR-0002・ADR-0003）"
     touches:
       context: line
-      elements: [Line, POL-0101-BIND-DEFAULT]
+      elements: [Line, POL-0101-BIND-DEFAULT, INV-0106-AUTO-ANNOUNCE]
   - id: REQ-0001-03-CONFIRM
     ears: "発信したとき、システムは 4 桁の確認コードを作り、発信側の画面と着信側の着信の確かめの画面に同じ値を出さなければならない"
     rationale: "ストーリー STORY-0001 から（確かめた相手とだけ）。FLOW-0005 の通しの約束"
     touches:
       context: line
-      elements: [OutgoingCall, CallInfo, INV-0105-CONFIRM-CODE]
+      elements: [OutgoingCall, CallInfo, INV-0105-CONFIRM-CODE, POL-0105-LINE-SCREEN]
       flows: [FLOW-0005-CONFIRM-CODE]
   - id: REQ-0001-04-ANSWER
-    ears: "着信の確かめをしている間、システムは y か yes のときだけ受け、n・no・空・入力の終わり・Ctrl-C なら断り、それ以外なら聞き直さなければならない。--auto で待つには端末が要らず、手で取るには要る"
+    ears: "着信の確かめをしている間、システムは y か yes のときだけ受け、n・no・空・入力の終わり・Ctrl-C なら断り、それ以外なら聞き直さなければならない。発信側がやめたら、確かめをやめて待ち受けに戻らなければならない。--auto で待つには端末が要らず、手で取るには要る"
     rationale: "ストーリー STORY-0001 から（確かめた相手とだけ）。答えなければ断る"
     touches:
       context: line
-      elements: [Line, INV-0111-ANSWER, INV-0104-RING-TIMEOUT]
+      elements: [Line, INV-0111-ANSWER, INV-0104-RING-TIMEOUT, INV-0112-ONCE]
   - id: REQ-0001-05-AUTO
     ears: "--auto を付けて待ち受けたとき、システムは確かめずに受けることを起動のときに知らせ、着信をたずねずに受けなければならない"
     rationale: "ADR-0003 から。確かめずに受けることを利用者が知っているようにする"
@@ -42,7 +42,7 @@ requirements:
       context: line
       elements: [Line, INV-0101-ONE-CALL, INV-0103-VERSION-MATCH, POL-0105-LINE-SCREEN]
   - id: REQ-0001-07-VERSION
-    ears: "着信を待っているときに版の違う発信が来たら、システムは「通信の版が違います」と知らせて断らなければならない。版を比べるのは着信側だけとする"
+    ears: "着信を待っているときに版の違う発信が来たら、システムは「通信の版が違います」と知らせて断らなければならない。発信側は、応答の版を確かめてはならない"
     rationale: "ADR-0001 から。やり取りを読み違えないようにする"
     touches:
       context: line
@@ -82,13 +82,19 @@ requirements:
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。単発コマンドが発信の内線も選べるようにする"
     touches:
       context: line
-      elements: [OutgoingCall, INV-0113-CALLER-NUMBER]
+      elements: [OutgoingCall, INV-0113-CALLER-NUMBER, POL-0103-NUMBER-RESERVATION-PORT]
   - id: REQ-0001-14-SCREEN
     ears: "発信の結果が分かったとき、システムは発信側の画面に、かけた番号と、相手の応答に応じた文を出さなければならない"
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
     touches:
       context: line
       elements: [OutgoingCall, POL-0105-LINE-SCREEN]
+  - id: REQ-0001-15-WAITING
+    ears: "着信を待つ間に行が入力されたとき、システムは中身を使わずに、着信を待っていることを出し直さなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
+    touches:
+      context: line
+      elements: [Line, POL-0105-LINE-SCREEN]
 acceptance:
   - id: AC-0001-01-NUMBER
     requirement: REQ-0001-01-NUMBER
@@ -230,93 +236,98 @@ acceptance:
     given: "環境変数 container に値があり、host.containers.internal と host.docker.internal が解決できず（名前の解決を空の hosts で差し替える）、127.0.0.1 で番号 1 の内線が待っている"
     when: "naisen call 1 でかける"
     then: "127.0.0.1 の内線に着信する"
-  - id: AC-0001-29-PICK
+  - id: AC-0001-29-HOST
+    requirement: REQ-0001-08-HOST
+    given: "環境変数 container に値があり、host.containers.internal が 127.0.0.2、host.docker.internal が解決できず（名前の解決を差し替える）、127.0.0.2 の番号 40 の内線は通話中で、127.0.0.1 の番号 40 の内線は空いている"
+    when: "naisen call 40 でかける"
+    then: "「話し中です」が出て終了コード 1 になり、127.0.0.1 の内線には着信しない"
+  - id: AC-0001-30-PICK
     requirement: REQ-0001-09-PICK
     given: "空いている内線が 1 つと、通話中の内線が 1 つある"
     when: "naisen call を番号なしで起動する"
     then: "空いている内線に着信する"
-  - id: AC-0001-30-PICK
+  - id: AC-0001-31-PICK
     requirement: REQ-0001-09-PICK
     given: "空いている内線が 2 つある"
     when: "naisen call を番号なしで起動する"
     then: "電話帳が出て、どこにも着信せず、終了コード 1 で終わる"
-  - id: AC-0001-31-PICK
+  - id: AC-0001-32-PICK
     requirement: REQ-0001-09-PICK
     given: "内線が無い"
     when: "naisen call を番号なしで起動する"
     then: "「見つかりません」を含む文が出て、終了コード 1 で終わる"
-  - id: AC-0001-32-PICK
+  - id: AC-0001-33-PICK
     requirement: REQ-0001-09-PICK
     given: "空いている版 3 の内線が 1 つと、空いていると答える版 2 の偽の内線が 1 つある"
     when: "naisen call を番号なしで起動する"
     then: "版 3 の内線に着信する"
-  - id: AC-0001-33-PICK
+  - id: AC-0001-34-PICK
     requirement: REQ-0001-09-PICK
     given: "通話中の内線だけがある"
     when: "naisen call を番号なしで起動する"
     then: "電話帳が出て、どこにも着信せず、終了コード 1 で終わる"
-  - id: AC-0001-34-END
+  - id: AC-0001-35-END
     requirement: REQ-0001-10-END
     given: "--auto の内線と通話中である"
     when: "発信側で naisen hangup を実行する"
     then: "発信側に「電話を切りました」、着信側に「相手が電話を切りました」が出て、発信側は終了コード 0 で終わり、着信側にはもう一度かけられる"
-  - id: AC-0001-35-END
+  - id: AC-0001-36-END
     requirement: REQ-0001-10-END
     given: "--auto の内線と通話中である"
     when: "発信側のプロセスを SIGKILL で止める"
     then: "着信側に「通話が切れました」が出て、もう一度かけられる"
-  - id: AC-0001-36-END
+  - id: AC-0001-37-END
     requirement: REQ-0001-10-END
     given: "--auto --once の内線がある"
     when: "版 2 の発信を送って断らせ、続けて naisen call でかけて切る"
     then: "断った時点では終わらず、通話が終わると終了コード 0 で終わる"
-  - id: AC-0001-37-INTERRUPT
+  - id: AC-0001-38-INTERRUPT
     requirement: REQ-0001-11-INTERRUPT
     given: "--auto の内線が待っている"
     when: "SIGINT を送り、別に起動した内線には SIGTERM を送る"
     then: "どちらも終了コード 0 で終わる"
-  - id: AC-0001-38-INTERRUPT
+  - id: AC-0001-39-INTERRUPT
     requirement: REQ-0001-11-INTERRUPT
     given: "端末の無い --auto の内線が通話中である"
     when: "SIGINT を 1 回送る"
     then: "通話が切れ、内線は終わらずにもう一度かけられる"
-  - id: AC-0001-39-INTERRUPT
+  - id: AC-0001-40-INTERRUPT
     requirement: REQ-0001-11-INTERRUPT
     given: "端末のある内線が通話中である"
     when: "入力を終わらせる（Ctrl-D）"
     then: "電話が切れ、内線は終了コード 0 で終わる"
-  - id: AC-0001-40-UNKNOWN
+  - id: AC-0001-41-UNKNOWN
     requirement: REQ-0001-12-UNKNOWN
     given: "--auto の内線が待っている"
     when: "種類が発信でも問い合わせでもない枠を送る"
     then: "何も返らずに接続が閉じ、内線の画面に何も増えない"
-  - id: AC-0001-41-UNKNOWN
+  - id: AC-0001-42-UNKNOWN
     requirement: REQ-0001-12-UNKNOWN
     given: "--auto の内線が待っている"
     when: "つないで何も送らずに待つ"
     then: "9 秒を超え 15 秒以内に接続が切れ、次の発信に着信する"
-  - id: AC-0001-42-CALLER
+  - id: AC-0001-43-CALLER
     requirement: REQ-0001-13-CALLER
     given: "制御ソケットの置き場所を分け合い、番号 40 の --auto の内線だけがある"
     when: "naisen call 40 でかけ、続けて naisen --auto を起動する"
     then: "発信の内線は番号 1 を取り、naisen run --line 1 true が終了コード 0 になり、ポート 7651 では何も待たず、続けて起動した内線は番号 2 を取る"
-  - id: AC-0001-43-SCREEN
+  - id: AC-0001-44-SCREEN
     requirement: REQ-0001-14-SCREEN
     given: "番号 41 のポートに、応答で番号 5 を名乗る偽の内線がある"
     when: "naisen call 41@127.0.0.1 でかけ、naisen status を実行する"
     then: "画面と status の相手の番号が 41 である"
-  - id: AC-0001-44-SCREEN
+  - id: AC-0001-45-SCREEN
     requirement: REQ-0001-14-SCREEN
     given: "番号 41 のポートに、発信に info の枠を返す偽の内線がある"
     when: "naisen call 41@127.0.0.1 でかける"
     then: "「相手が naisen ではないようです」が出て、終了コード 1 になる"
-  - id: AC-0001-45-SCREEN
+  - id: AC-0001-46-SCREEN
     requirement: REQ-0001-14-SCREEN
     given: "番号 41 のポートに、何も返さずに閉じるサーバーがある"
     when: "naisen call 41@127.0.0.1 でかける"
     then: "「相手の返事を受け取れません: 」が出て、終了コード 1 になる"
-  - id: AC-0001-46-SCREEN
-    requirement: REQ-0001-14-SCREEN
+  - id: AC-0001-47-WAITING
+    requirement: REQ-0001-15-WAITING
     given: "端末で待ち受けている内線がある"
     when: "行を入力する"
     then: "「着信を待っています」がもう一度出る"

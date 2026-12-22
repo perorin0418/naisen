@@ -29,6 +29,7 @@ requirements:
     touches:
       context: console
       elements: [POL-0710-REPL, POL-0706-INTERRUPT]
+      flows: [FLOW-0001-EXIT-STATUS]
   - id: REQ-0008-05-NOTTY
     ears: "標準入力が端末でない電話で通話が始まったとき、システムは標準入力を読まずに通話を続け、Ctrl-C で電話を切らなければならない"
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。バックグラウンドで発信しておき、単発コマンドで使う"
@@ -36,7 +37,7 @@ requirements:
       context: console
       elements: [POL-0710-REPL, POL-0706-INTERRUPT]
   - id: REQ-0008-06-PLACE
-    ears: "コマンドの結果を出すとき、システムは、run の標準出力・ls の一覧・単発コマンドの status・version・help・self-update の結果を標準出力に、それ以外（send・get の結果、list の表、知らせ、誤り、対話プロンプト）を標準エラー出力に出さなければならない"
+    ears: "コマンドの結果を出すとき、システムは、run の標準出力・ls の一覧・単発コマンドの status・version・help・self-update の結果と、起動中の電話を起動し直す知らせを標準出力に、それ以外（send・get の結果、list の表、知らせ、誤り、対話プロンプト）を標準エラー出力に出さなければならない。知らせと相手からの依頼の知らせの行の先頭には、復帰文字を付ける"
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。スクリプトが標準出力だけを読む"
     touches:
       context: console
@@ -48,17 +49,17 @@ requirements:
       context: console
       elements: [POL-0711-COMMAND-LINE]
   - id: REQ-0008-08-CODES
-    ears: "コマンドの書き方が誤っているとき、システムは何もせずに終了コード 2 で終わらなければならない"
+    ears: "コマンドの書き方が誤っているとき、システムは何もせずに終了コード 2 で終わらなければならない。status・hangup・gui の位置引数と、list の 2 つ目からの位置引数は、誤りにせず無視しなければならない"
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。Claude Code とスクリプトが、終了コードで成否を判断する"
     touches:
       context: console
       elements: [POL-0708-EXIT-CODES]
   - id: REQ-0008-09-UPDATED
-    ears: "self-update で置き換えたとき、システムは、動いている電話の数を標準出力に出して、起動し直すよう知らせなければならない"
+    ears: "self-update で置き換えて、動いている電話があるとき、システムは、その数を標準出力に出して、起動し直すよう知らせなければならない"
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。古い版の電話が動き続けていることに気づけるようにする"
     touches:
       context: console
-      elements: [POL-0711-COMMAND-LINE]
+      elements: [POL-0711-COMMAND-LINE, POL-0712-OUTPUT-PLACE]
 acceptance:
   - id: AC-0008-01-CHOOSE
     requirement: REQ-0008-01-CHOOSE
@@ -165,26 +166,26 @@ acceptance:
     given: "--auto の内線がある"
     when: "内線の起動の知らせ、naisen run true を実行したときの相手からの依頼の知らせ、電話が無いときの naisen run true の誤りを、標準エラー出力から読む"
     then: "前の 2 つの行の先頭には復帰文字があり、誤りの「naisen: 」の行には無い"
-  - id: AC-0008-22-PLACE
-    requirement: REQ-0008-06-PLACE
-    given: "--auto の内線が通話中である"
-    when: "着信側で naisen status x を実行し、続けて着信側で naisen hangup x y を実行する"
-    then: "余分な引数は無視され、どちらも終了コード 0 になり、電話が切れる"
-  - id: AC-0008-23-DOCS
+  - id: AC-0008-22-DOCS
     requirement: REQ-0008-07-DOCS
     given: "README.md と skills/naisen/SKILL.md がある"
     when: "コードの囲みの中の naisen のコマンドを取り出し、サブコマンドを naisen help の出力と、- で始まるフラグを naisen help と naisen help <サブコマンド> の出力と比べる"
     then: "どれも載っている"
-  - id: AC-0008-24-CODES
+  - id: AC-0008-23-CODES
     requirement: REQ-0008-08-CODES
     given: "動いている電話が無い"
     when: "send・get・ls・hangup・call・list・status・gui・forward・self-update・listen のそれぞれに --bad を付けて実行し、send・get・ls に多すぎる引数を付けて実行する"
     then: "どれも終了コード 2 になる"
-  - id: AC-0008-25-CODES
+  - id: AC-0008-24-CODES
     requirement: REQ-0008-08-CODES
     given: "動いている電話が無い"
     when: "naisen self-update x と naisen self-update --bad を実行する"
     then: "どちらも終了コード 2 になる"
+  - id: AC-0008-25-CODES
+    requirement: REQ-0008-08-CODES
+    given: "--auto の内線が通話中である"
+    when: "着信側で naisen status x を実行し、続けて着信側で naisen hangup x y を実行する"
+    then: "余分な引数は無視され、どちらも終了コード 0 になり、電話が切れる"
   - id: AC-0008-26-UPDATED
     requirement: REQ-0008-09-UPDATED
     given: "版 v1.2.3 の naisen と、電話が 1 つある。取得元の最新版は v1.2.4 である"

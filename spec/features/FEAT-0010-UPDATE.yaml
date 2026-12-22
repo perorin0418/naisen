@@ -9,7 +9,7 @@ requirements:
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。スクリプトが更新の要否を判断する"
     touches:
       context: self-update
-      elements: [Update, INV-0804-CHECK-EXIT]
+      elements: [Update, INV-0804-CHECK-EXIT, INV-0805-VERSION-COMPARE]
   - id: REQ-0010-02-REPLACE
     ears: "naisen self-update を実行したとき、システムは、取ったファイルの SHA-256 が合うときだけ、実行中のファイルを置き換えなければならない"
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。壊れたファイルで置き換えない"

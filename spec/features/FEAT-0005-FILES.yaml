@@ -11,7 +11,7 @@ requirements:
       context: file-transfer
       elements: [Transfer, INV-0401-DESTINATION, POL-0402-STATS]
   - id: REQ-0005-02-SAME
-    ears: "ファイルかディレクトリを送ったとき、システムは中身・構成・リンク先の文字列を変えずに置かなければならない"
+    ears: "ファイルかディレクトリを送ったとき、システムは中身・構成・リンク先の文字列を変えずに置き、パーミッションには所有者の読み書きを足し、更新日時は移さず、通常のファイル・ディレクトリ・リンクのほかは無視しなければならない"
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
     touches:
       context: file-transfer
@@ -35,13 +35,13 @@ requirements:
       context: file-transfer
       elements: [Transfer, INV-0406-NO-ROOT]
   - id: REQ-0005-06-CANCEL
-    ears: "send か get が 1 回目の Ctrl-C を受けたとき、システムは途中で止め、途中まで書いたファイルを消さずに終了コード 1 で終わらなければならない"
+    ears: "send か get が、やり取りが終わらないうちに 1 回目の Ctrl-C を受けたとき、システムは途中で止め、途中まで書いたファイルを消さずに終了コード 1 で終わり、2 回目ならすぐ 130 で終わらなければならない"
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
     touches:
       context: file-transfer
       elements: [Transfer, INV-0407-PARTIAL-ON-CANCEL]
   - id: REQ-0005-07-LIST
-    ears: "naisen ls を実行したとき、システムは相手側の 1 階層の一覧を、フォルダーが先、名前を小文字にした順で出さなければならない"
+    ears: "naisen ls を実行したとき、システムは相手側の 1 階層の一覧を、フォルダーが先、名前を小文字にした順で出さなければならない。一覧が 1 つの枠のヘッダーに入らない（1 MiB を超える）ときは、通話が切れる"
     rationale: "FLOW-0004 の通しの約束"
     touches:
       context: file-transfer
