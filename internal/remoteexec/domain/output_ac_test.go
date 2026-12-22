@@ -7,7 +7,7 @@ import (
 
 // 受入基準 AC-0004-18〜21（FEAT-0004-RUN の文字コードの変換）のテスト。
 
-// cp932 は「日本語」の 3 文字だけを知る CP932。直せないときは、本物（infra の winCP）と同じく元のバイトを返す。
+// cp932 は「日本語」の 3 文字だけを知る CP932。直せないときは元のバイトを返す（本物の winCP は、変換の API が誤りを返したときだけそうする）。
 type cp932 struct{}
 
 func (cp932) IsLead(b byte) bool { return b >= 0x81 && b <= 0x9f || b >= 0xe0 && b <= 0xfc }

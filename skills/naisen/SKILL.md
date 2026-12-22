@@ -8,7 +8,7 @@ description: naisen（koya の隔離コンテナの中と外＝ホストで、�
 naisen は、[koya](https://github.com/perorin0418/koya) の隔離コンテナの中と外（ホスト）を、内線電話のようにつなぐコマンド。
 通話中は、**どちらの側からも**、相手側でのコマンドの実行とファイル・ディレクトリの送受信ができる。
 
-Claude Code から使うのは、通話中に別の端末から1回ずつ使える**単発コマンド**（`naisen run`・`send`・`get`・`status`・`hangup`）と、
+Claude Code から使うのは、通話中に別の端末から1回ずつ使える**単発コマンド**（`naisen run`・`send`・`get`・`ls`・`status`・`hangup`）と、
 TCP の転送（`naisen forward`）。
 対話プロンプト（`naisen(番号)>`）や着信の `y/N` は端末で人が操作するもので、Claude Code からは使わない。
 
@@ -29,7 +29,7 @@ git diff | naisen run patch -p1           # 標準入力が端末でないとき
 naisen run -n -C /path/to/dir -- git status   # 相手側の作業ディレクトリを変える
 naisen send build/out.tar.gz /tmp/        # こちらのファイル・ディレクトリを相手側に置く
 naisen get logs ./logs                    # 相手側のファイル・ディレクトリを受け取る
-naisen get -f logs ./logs                 # 置き先にすでにあっても上書きする（ディレクトリは中身を重ねる）
+naisen get -f logs .                      # ./logs に受け取る。すでにあっても上書きする（ディレクトリは中身を重ねる）
 naisen ls logs                            # 相手側のディレクトリの中身を表示する（--json で JSON）
 naisen run --line 2 -n hostname           # 番号 2 の電話の相手で実行する
 ```
@@ -96,7 +96,7 @@ koya の中で自動で取る内線（`naisen --auto --number 11`）が動いて
 
 - **通話中は、相手側を相手のユーザーの権限で操作できる。** koya の中から使うときは、koya の隔離の外（ホスト）を操作することになる。
   ホストでのファイルの削除・上書き、設定の変更、パッケージの導入、外部への送信など、取り消しにくい操作は、実行する前に利用者に確認する。
-- `--bind 0.0.0.0` や `--auto` での起動は、ほかのマシンやコンテナからも着信できるようになる。利用者の指示があるときだけ使う。
+- `--bind 0.0.0.0` での起動と、コンテナの中の `--auto` は、ほかのマシンやコンテナからも着信できるようになる。`--auto` は、確かめずに受ける。利用者の指示があるときだけ使う。
 - 通信は暗号化していない。認証情報などの秘密を、必要もなく送らない。
 - `naisen gui` はブラウザーでウィンドウを開く人向けの機能。Claude Code からは使わない（利用者に頼まれたときを除く）。
 

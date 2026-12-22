@@ -14,13 +14,13 @@ aggregates:
     terminal: [updated, not_needed, update_available, failed]
     invariants:
       - id: INV-0801-ASSET-CONTRACT
-        statement: リリースのビルドスクリプトは linux・darwin・windows × amd64・arm64 の 6 つを作り、名前は naisen_<v を除いた版>_<OS>_<CPU>、中身は <名前>/naisen（Windows は naisen.exe）と README.md、Windows は zip でほかは tar.gz、checksums.txt は「16 進の SHA-256・空白・名前」の行。self-update はこの名前と形で探す（先頭の * は除き、空白で分けて 2 つの欄の行だけ見る。探している名前の行の SHA-256 が読めなければ、その行を飛ばさずに誤りで終わる）。版の名前に _ を含めない。リリースのタグは v と版
+        statement: リリースのビルドスクリプトは linux・darwin・windows × amd64・arm64 の 6 つを作り、名前は naisen_<v を除いた版>_<OS>_<CPU>、中身は <名前>/naisen（Windows は naisen.exe）と README.md、Windows は zip でほかは tar.gz、checksums.txt は「16 進の SHA-256・空白・名前」の行。配布ファイルの中は、ディレクトリを見ずに、最後の名前が naisen（Windows は naisen.exe）の最初のファイルを使い、無ければ誤りで終わる。self-update はこの名前と形で探す（先頭の * は除き、空白で分けて 2 つの欄の行だけ見る。探している名前の行の SHA-256 が読めなければ、その行を飛ばさずに誤りで終わる）。版の名前に _ を含めない。リリースのタグは v と版
         rationale: field.md・strategy.md から。CI は視野外なので、スクリプトと self-update の約束をここで守る
       - id: INV-0802-CHECKSUM-MUST-MATCH
         statement: 取ったファイルの SHA-256 が checksums.txt の値と違えば、置き換えない（取得の失敗と同じく fail_download で終える）。checksums.txt は 1 MiB、配布ファイルは 200 MiB を超えたら取るのをやめる
         rationale: 今の版のふるまいを残す。壊れたファイルやすり替えられたファイルで naisen を置き換えない
       - id: INV-0803-SAFE-REPLACE
-        statement: 置き換える先は実行中のファイル（シンボリックリンクならたどった先）。同じディレクトリに一時のファイルを書き、パーミッションを今のファイルの値に実行の権限を足したもの（無ければ 0o755）にしてから名前を付け替える。途中で失敗しても元のファイルは壊れない。Windows では実行中の exe を .old に退けてから置き、置けなければ元に戻す。.old は次の起動で消す（使われていれば何もしない）
+        statement: 置き換える先は実行中のファイル（シンボリックリンクならたどった先）。同じディレクトリに一時のファイルを書き、パーミッションを今のファイルの値に実行の権限を足したもの（無ければ 0o755）にしてから名前を付け替える。途中で失敗しても元のファイルは壊れない。Windows では実行中の exe を .old に退けてから置き、置けなければ元に戻す。.old は次の起動と、次に置き換える直前に消す（使われていれば何もしない）。権限が無くて置き換えられないときは、書き込める権限で実行するよう案内も出す
         rationale: 今の版のふるまいを残す。更新に失敗して naisen が使えなくなるのを防ぐ
       - id: INV-0804-CHECK-EXIT
         statement: --check は配布ファイルを取らず（checksums.txt は取る）、今の版を、最新版（--version があればその版）と比べる。今の版がそれ以上なら 0、新しい版があるか、どちらかの版が比べられない形（(devel) など）なら 1、取得の失敗も 1

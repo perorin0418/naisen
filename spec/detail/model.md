@@ -56,7 +56,6 @@ derives_from:
 
 - 案件の法則は 5 つ（ドメイン層はプロセス・ネットワーク・os に触れない、application 層はプロセスとネットワークに触れない）。業務の決まりを外の部品なしでテストでき、OS との境目を infrastructure 層の 1 か所にするため。target は名前の完全一致で当てる想定（os を禁じても path/filepath は使える）。実装で sdh check の当たり方を確かめる。
 - 入口（cmd/naisen）は操作口の presentation で、各コンテキストの application・infrastructure を組み立てる。操作口はすべてのコンテキストの下流なので、組み込みの CONTEXT-BOUNDARY（下流から上流への依存だけを認める）に当たらない。LAYER-DIRECTION はドメイン層の依存だけを見るので、これにも当たらない。
-- 北極星（polestars.yaml）は、まだ真似るべき新しいコードが無いので書かない。実装の最初の集約を書いた後に足す。
 
 ### 環境変数の置き場所
 
@@ -88,4 +87,10 @@ derives_from:
 - 最初の取り交わしの枠（`HandshakeFrame`）と通信路の枠（`Frame`）は別の型にし、バイト列の形（長さ 4 バイト 2 つと JSON）を読み書きする関数だけを共有した。版によらず変えないものと、版で変わるものを分けるため。
 - 制御ソケットの `status`・`hangup` は通信路に流さず、console の infrastructure 層で答える。相手側に送る依頼ではないため。
 - `naisen help` の文は、画面に出るふるまいなので、コードと食い違う箇所（ホストを探す順など）も変えていない。README とスキルの説明は、コードの動きに合わせて直した。
-- 目視の見直し：最初の目視は、`scripts/build-release.sh` が `cmd/naisen/main.go` に依存すると書き、CONTEXT-BOUNDARY の誤りが 1 件出た。スクリプトにあるのは `go build ... ./cmd/naisen` の実行だけで、`main.go` は目視の担当が代表として補った名前だった。コードの依存（Go の import に当たるもの）と外のコマンドの実行を分ける基準を示して見直させ、担当がコマンドの実行（`calls`）に直した。スクリプトが操作口（console）をビルドするという関係そのものは残っている。
+- 目視のやり直し：最初の目視は、`scripts/build-release.sh`（当時の区分は self-update）が `cmd/naisen/main.go` に依存すると書き、CONTEXT-BOUNDARY の誤りが出た。呼び出し元が「外のコマンドの実行は依存ではない」という基準を渡して書き直させ、誤りはいったん消えたが、検証の domain-reviewer が、この直しは妥当でないと判断した（スクリプトは `-X main.version` で `main.go` の変数を名指ししていて、依存は本当にある）。区分を console に移し、基準を渡さずに別の担当が目視し直した。
+- 集約の状態のうち、Update・Transfer・OutgoingCall と Relay の一部は、手順の進みを記録するだけで、判断には使わない（手順の順番はコードの流れが決める）。Line の呼び出し中は、着信を待っているときにしか始まらない。待ち受けの Ctrl-C での終わり（close_line）は、プロセスが終わるので、コードでは状態を変えない。
+- 出来事（CallPlaced・GrantDeclared・CommandFinished など）は、設計書の上の言葉で、同じ名前の型はコードに無い。手順の中の呼び出しと結果で伝える。
+- 値オブジェクトのうち RemotePath・TransferStats・OutputText・InputText は、コンテキストの境目では文字列・バイト列で受け渡し、型は上流の中だけで使う。gui のこちら側のパスも、解き方が同じなので RemotePath の手順で解く（INV-0401）。
+- 転送の書き方（ポートと宛先）は port-forward の関数で読み、それぞれの誤りの文は操作口が出す。
+- パーミッションの値（INV-0405・POL-0403）は、ファイルを作る infrastructure 層に置いた。OS のパーミッションの決まりと切り離せないため。電話帳の問い合わせの期限（POL-0104）も、接続を作る infrastructure 層に置いた。
+- 並べ替えで残した違いは 1 つ。最初の枠の、使わない項目（id・win など）の型が違うとき、前は読めない枠として切ったが、今は無視する。naisen どうしでは起きない。

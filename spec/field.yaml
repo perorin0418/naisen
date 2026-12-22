@@ -32,7 +32,7 @@ code:
     - { match: "internal/selfupdate/domain/**",      context: self-update,   layer: domain }
     - { match: "internal/selfupdate/app/**",         context: self-update,   layer: application }
     - { match: "internal/selfupdate/infra/**",       context: self-update,   layer: infrastructure }
-    - { match: "scripts/**",                         context: self-update,   layer: infrastructure }
+    - { match: "scripts/**",                         context: console,       layer: infrastructure }
 out_of_field:
   - item: OS とコンテナ実行環境のネットワークの振る舞い（host.containers.internal・host.docker.internal がホストのどこに届くか、ポートの公開、UDP のブロードキャストが届く範囲）
     reason: podman・docker・WSL など実行環境ごとに違い、ソースから観測できない。代わりに、実機（koya の中とホスト）での通しの確かめと README の「セキュリティ」で確認する。なお、ホストを探す順と、コンテナの中なら待ち受けの既定を 0.0.0.0 にする判定は line のコードが持つので視野の中

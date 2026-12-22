@@ -117,7 +117,11 @@ def ac_0001_09():
 
 
 def ac_0001_10():
-    line, caller = ring()
+    # 待ち受けを番号 5、発信側を番号 1 にして、番号の取り違えを見分ける
+    line = listen('--number', '5', tty=True)
+    caller = Phone('call', '5', sock='c1', cwd=path('caller'))
+    line.wait(ASK)
+    caller.wait('確認コード')
     theirs = digits(caller.screen, '確認コード ')
     mine = digits(line.screen, '確認コード: ')
     eq('着信側の確認コードが発信側と同じ', mine == theirs, True)

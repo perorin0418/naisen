@@ -33,7 +33,7 @@ requirements:
       elements: [Execution, OutputText, INV-0303-OUTPUT-SEPARATE]
       flows: [FLOW-0003-OUTPUT-TEXT]
   - id: REQ-0004-05-ENCODE
-    ears: "受ける側が Windows でコードページが UTF-8 でないとき、システムは、正しい UTF-8 のまとまりはそのまま、それ以外はコードページの文字として UTF-8 に直し、直せなければ元のバイトのまま出さなければならない"
+    ears: "受ける側が Windows でコードページが UTF-8 でないとき、システムは、正しい UTF-8 のまとまりはそのまま、それ以外はコードページの文字として UTF-8 に直し、変換の API が誤りを返したら元のバイトのまま出さなければならない"
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。ホストが Windows でも出力を読めるようにする"
     touches:
       context: remote-exec
@@ -79,12 +79,12 @@ acceptance:
     requirement: REQ-0004-01-EXIT
     given: "通話中である"
     when: "naisen run -C で、無いディレクトリを指定する"
-    then: "終了コード 127 になる"
+    then: "終了コード 127 になり、標準エラー出力に「実行できません：理由」が出る"
   - id: AC-0004-04-EXIT
     requirement: REQ-0004-01-EXIT
     given: "NAISEN_SHELL に無いプログラムを指定した内線と通話中である"
     when: "naisen run true を実行する"
-    then: "終了コード 127 になる"
+    then: "終了コード 127 になり、標準エラー出力に「実行できません：理由」が出る"
   - id: AC-0004-05-EXIT
     requirement: REQ-0004-01-EXIT
     given: "通話中の電話が無い"
@@ -214,7 +214,7 @@ acceptance:
     requirement: REQ-0004-09-DIRECT
     given: "--allow-cmd nosuch の内線と通話中で、相手側に nosuch というコマンドが無い"
     when: "naisen run nosuch を実行する"
-    then: "終了コード 127 になる"
+    then: "終了コード 127 になり、標準エラー出力に「実行できません：理由」が出る"
   - id: AC-0004-31-DIRECT
     requirement: REQ-0004-09-DIRECT
     given: "NAISEN_SHELL が「echo X」で、--allow-cmd echo の内線と通話中である"

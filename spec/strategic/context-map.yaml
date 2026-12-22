@@ -39,7 +39,7 @@ relations:
     downstream: line
     pattern: open-host-service
     carries: [Stream]
-    rationale: AI が決めた：内線は、最初の取り交わし（発信・問い合わせ・応答・断り・通信の版）を通信路の外で、版によらない形のまま行い（ADR-0001）、通話が始まった後の接続を通信路に渡して多重化させる。切るときは、どの流れにも属さない bye の枠で知らせる（送る口と、届いたことを知らせる口を通信路が出す）。通信路は内線の言葉（番号・確認コード）を知らずに済むよう、流れの決まった形（始まり・データ・終わり・取り消し・結果）と bye の口だけを出す
+    rationale: AI が決めた：内線は、最初の取り交わし（発信・問い合わせ・応答・断り・通信の版）を通信路の外で、版によらない形のまま行い（ADR-0001。バイト列の形は通信路の枠と同じなので、枠を読み書きする関数だけは通信路のものを使う）、通話が始まった後の接続を通信路に渡して多重化させる。切るときは、どの流れにも属さない bye の枠で知らせる（送る口と、届いたことを知らせる口を通信路が出す）。通信路は内線の言葉（番号・確認コード）を知らずに済むよう、流れの決まった形（始まり・データ・終わり・取り消し・結果）と bye の口だけを出す
   - id: REL-0002-TRANSPORT-EXEC
     upstream: transport
     downstream: remote-exec
@@ -101,13 +101,13 @@ relations:
     downstream: console
     pattern: conformist
     carries: [CallInfo, Grant, Number, NumberReservation]
-    rationale: AI が決めた：操作口は、内線の状態（番号・相手・作業ディレクトリ・確認コード・お互いにできること・話し中などの状態）をそのまま表示する。着信の確かめの答え（受ける・断る）を利用者から聞いて内線に返すのも操作口だが、受けるかどうかの判断の材料と期限（15 分）は内線が決める
+    rationale: AI が決めた：操作口は、内線の状態（番号・相手・作業ディレクトリ・確認コード・お互いにできること・話し中などの状態）をそのまま表示する。着信の確かめの文・聞く手順・期限（15 分）は内線が持ち、操作口は、画面と入力（Ctrl-C と入力行）をその口に入れる。gui と単発コマンドの Ctrl-C も、同じ画面と入力の型を使う
   - id: REL-0010-EXEC-CONSOLE
     upstream: remote-exec
     downstream: console
     pattern: conformist
     carries: [ExitStatus, OutputText, InputText]
-    rationale: AI が決めた：操作口は、頼むときはコマンドラインと標準入力を remote-exec の頼み方のまま渡し、終了コードと出力は相手側の実行の結果をそのまま返す（加工すると、スクリプトや Claude Code が結果で判断できなくなる）
+    rationale: AI が決めた：操作口は、頼むときはコマンドラインと標準入力を remote-exec の頼み方のまま渡し、終了コードと出力は相手側の実行の結果をそのまま返す。出力と標準入力はバイトの並びのまま受け渡し、OutputText・InputText の型は remote-exec の中だけで使う（加工すると、スクリプトや Claude Code が結果で判断できなくなる）
   - id: REL-0011-FILE-CONSOLE
     upstream: file-transfer
     downstream: console
@@ -131,4 +131,4 @@ relations:
     downstream: console
     pattern: conformist
     carries: [ReleaseVersion]
-    rationale: AI が決めた：版の比べ方・置き換えの手順は self-update が持ち、操作口は結果（今の版・新しい版・置き換えたか）を表示し、起動のときに後片付けを呼ぶだけにする
+    rationale: AI が決めた：版の比べ方・置き換えの手順は self-update が持ち、操作口は結果（今の版・新しい版・置き換えたか）を表示し、起動のときに後片付けを呼ぶだけにする。配布ファイルの名前と形は self-update が決め（INV-0801）、操作口のビルドスクリプト（scripts）がそれに合わせる

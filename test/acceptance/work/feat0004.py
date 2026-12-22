@@ -27,14 +27,14 @@ def ac_0004_02():
 def ac_0004_03():
     with Pair() as p:
         r = p.a.naisen('run', '-C', 'nodir', 'true')
-        show('標準エラー出力', r.err)
+        has('標準エラー出力', r.err, '実行できません: ')
         eq('終了コード', r.code, 127)
 
 
 def ac_0004_04():
     with Pair(env_b={'NAISEN_SHELL': '/no/such'}) as p:
         r = p.a.naisen('run', 'true')
-        show('標準エラー出力', r.err)
+        has('標準エラー出力', r.err, '実行できません: ')
         eq('終了コード', r.code, 127)
 
 
@@ -251,7 +251,7 @@ def ac_0004_29():
 def ac_0004_30():
     with Pair(['--allow-cmd', 'nosuch']) as p:
         r = p.a.naisen('run', 'nosuch')
-        show('標準エラー出力', r.err)
+        has('標準エラー出力', r.err, '実行できません: ')
         eq('終了コード', r.code, 127)
 
 
