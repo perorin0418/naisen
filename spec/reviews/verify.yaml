@@ -1,25 +1,25 @@
 format: sdh/review@1
 bundle: verify
-round: 1
-at: "2026-12-22T04:06:44Z"
+round: 2
+at: "2026-12-22T04:25:51Z"
 tool_version: 0.9.5
 files:
     - path: spec/contexts/console/model.yaml
-      blob: a5e38d6814dddc8f32a560464754eefcb8eec706
+      blob: 1e33940d7d826c551285e6641390c63aadaf9570
     - path: spec/contexts/file-transfer/model.yaml
-      blob: f13ebe2919ef849f63dbe8579373060293d868fd
+      blob: da2f663fd82f01081ebce89d340b84dc8596de48
     - path: spec/contexts/line/model.yaml
-      blob: b61420219304dea49071a6e71d76abf40b7272e2
+      blob: 2829f74c5b504d541b74feb979a27dce3c57ff9a
     - path: spec/contexts/permission/model.yaml
-      blob: 8533ede41abc4f1d5de7fcb31e31b7d8bc7f5098
+      blob: ec377920f21fdc0cd9f03ee8f36935c2d6f05bdb
     - path: spec/contexts/port-forward/model.yaml
       blob: 42cb4ebb7e43fd64df4a6b64203e9037fe613eb3
     - path: spec/contexts/remote-exec/model.yaml
-      blob: e65f09e8ea66dbf16ad237edfb5d5b3ee1b7b11e
+      blob: b08818cff3d21a14ff1c891c8c34adc713aa617f
     - path: spec/contexts/self-update/model.yaml
-      blob: 74a601cf883587f9e72d46e0988ce818b2c8b15e
+      blob: 28ca4c1b003daad5a75d279bb7b0068c08a3b19e
     - path: spec/contexts/transport/model.yaml
-      blob: 8f1082333c7736fd95a254e426ab1770393300e3
+      blob: 63933402dd78b12ccc352d5170c345065d5e6e86
     - path: spec/features/FEAT-0001-CALL.yaml
       blob: 7bb1a96175e27d2af6ed6609bfc9aa7711df94f3
     - path: spec/features/FEAT-0002-DIRECTORY.yaml
@@ -29,7 +29,7 @@ files:
     - path: spec/features/FEAT-0004-RUN.yaml
       blob: 5c9822eb3ef959ce42a70ef54d650f09321cd6ac
     - path: spec/features/FEAT-0005-FILES.yaml
-      blob: 27d76aeaa74b75b7bd22da718ef12d94ee393aff
+      blob: 155c20939c0cffa75a56b5aacdfb82fb2589943e
     - path: spec/features/FEAT-0006-FORWARD.yaml
       blob: dd1d9ce1cc80f677faef1dd75a0c28a0986e807f
     - path: spec/features/FEAT-0007-MULTIPLEX.yaml
@@ -41,17 +41,17 @@ files:
     - path: spec/features/FEAT-0010-UPDATE.yaml
       blob: b0d715079769d6464a1c442484fd9cda82aabe8f
     - path: spec/flows/FLOW-0001-EXIT-STATUS.yaml
-      blob: 15db938c7b5e040af4b25f98f29d2693b2a3fe9f
+      blob: 361d1c19030633db7bfde2a53a63b091ba2235d0
     - path: spec/flows/FLOW-0002-GRANT.yaml
-      blob: e3ff3e4834d4fc8ad326109157397ac3b4793808
+      blob: 6a07852e5d416a10a2011d4aa70c300a1a884323
     - path: spec/flows/FLOW-0003-OUTPUT-TEXT.yaml
-      blob: 9ea11c0d6b9ce4077ca4b1de47af4eae09d09ae8
+      blob: cb0f2ccd0add8537c133c6b5225d33e9eec6292f
     - path: spec/flows/FLOW-0004-LISTING-TIME.yaml
       blob: 2f04574998308e45964dfcc61fd90089397d5326
     - path: spec/flows/FLOW-0005-CONFIRM-CODE.yaml
-      blob: 7c1af8a99a014b27e923063bfe3571112b612399
+      blob: 3eb730d557a0ebe699553b353cb3b50ee12c8b74
     - path: code#field
-      blob: dc20a49e84b86d83d18d672706d5bf62ed16bef2
+      blob: 00416dd6e737bfb09825b43c1fa6522368842293
 reviews:
     - reviewer: code-reviewer
       findings:
@@ -83,6 +83,10 @@ reviews:
             at: spec/contexts/transport/model.yaml
             resolution: declined
             reason: 同じ決まりを、枠を直接送る受入基準のテスト（AC-0007-06〜12）で確かめている
+          - summary: '[line・transport] 項目の型が違う枠を読んだときの「フレームを読めません：理由」の理由に入る Go の型の名前が、並べ替え前と変わりうる'
+            at: internal/line/domain/callinfo.go
+            resolution: declined
+            reason: 切ることと前に付く文は前と同じで、違うのは Go の標準ライブラリが作る文の中の型の名前だけ。naisen どうしでは起きず、設計書も「理由」としか約束していない。レビュアー 3 体とも指摘にしていない
     - reviewer: domain-reviewer
       findings:
           - summary: 「受入基準のテストは Linux だけ」とあるが、部品で確かめる受入基準 11 件は macOS の CI でも動く

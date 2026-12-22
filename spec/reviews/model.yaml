@@ -1,43 +1,43 @@
 format: sdh/review@1
 bundle: model
 round: 1
-at: "2026-12-22T02:38:44Z"
+at: "2026-12-22T04:25:51Z"
 tool_version: 0.9.5
 files:
     - path: spec/contexts/console/model.yaml
-      blob: bc5846cbde692625885ee898c6919298bbfefe38
+      blob: 1e33940d7d826c551285e6641390c63aadaf9570
     - path: spec/contexts/file-transfer/model.yaml
-      blob: f906aeb6adec1050959406fdf6e4d0397df5971e
+      blob: da2f663fd82f01081ebce89d340b84dc8596de48
     - path: spec/contexts/line/model.yaml
-      blob: 12aad387f496b7d6a3fdf18142c56e17e07ae3f8
+      blob: 2829f74c5b504d541b74feb979a27dce3c57ff9a
     - path: spec/contexts/permission/model.yaml
-      blob: 14501eaf1550707c398619a554a1abaa90dbb3b9
+      blob: ec377920f21fdc0cd9f03ee8f36935c2d6f05bdb
     - path: spec/contexts/port-forward/model.yaml
-      blob: 0e63024b6534ec85895a098bc1843fae746b83a0
+      blob: 42cb4ebb7e43fd64df4a6b64203e9037fe613eb3
     - path: spec/contexts/remote-exec/model.yaml
-      blob: 8c42363d3f81ee3b5b84dd466749e5d835c875c1
+      blob: b08818cff3d21a14ff1c891c8c34adc713aa617f
     - path: spec/contexts/self-update/model.yaml
-      blob: ae5c9650ecb5e286bc02eb2d4668aba0b7db0f7c
+      blob: 28ca4c1b003daad5a75d279bb7b0068c08a3b19e
     - path: spec/contexts/transport/model.yaml
-      blob: 1193881e8a061849c666a78a7c8a1c69b2f1b70b
+      blob: 63933402dd78b12ccc352d5170c345065d5e6e86
     - path: spec/field.yaml
-      blob: 078c3f8bbc4c02060125b39e0cb589c7603b8f83
+      blob: 9d73281abb8ef94ac85c9665aa771343bb5895a6
     - path: spec/flows/FLOW-0001-EXIT-STATUS.yaml
-      blob: 15db938c7b5e040af4b25f98f29d2693b2a3fe9f
+      blob: 361d1c19030633db7bfde2a53a63b091ba2235d0
     - path: spec/flows/FLOW-0002-GRANT.yaml
-      blob: 8f2f674ed8c4cdd27713a56437fa9a8d3cd6771f
+      blob: 6a07852e5d416a10a2011d4aa70c300a1a884323
     - path: spec/flows/FLOW-0003-OUTPUT-TEXT.yaml
-      blob: 9ea11c0d6b9ce4077ca4b1de47af4eae09d09ae8
+      blob: cb0f2ccd0add8537c133c6b5225d33e9eec6292f
     - path: spec/flows/FLOW-0004-LISTING-TIME.yaml
       blob: 2f04574998308e45964dfcc61fd90089397d5326
     - path: spec/flows/FLOW-0005-CONFIRM-CODE.yaml
-      blob: 7c1af8a99a014b27e923063bfe3571112b612399
+      blob: 3eb730d557a0ebe699553b353cb3b50ee12c8b74
     - path: spec/laws.yaml
       blob: 02848945cf42a909b3260485b821af1bc9a076d5
     - path: spec/strategic/context-map.yaml
-      blob: ab1ab19b6b0a4ab8e522f63859adb671f70ac601
+      blob: 5449a67fc5ff685a4d81fd31039a8d6c9c3a6281
     - path: spec/strategic/glossary.yaml
-      blob: 3765042bd56840f50ce496a59d14ef1afb056eff
+      blob: 512f5cd10282a0a6e95d630f2f2c145532523375
 reviews:
     - reviewer: spec-reviewer
       findings: []
@@ -47,10 +47,6 @@ reviews:
             at: spec/strategic/glossary.yaml
             resolution: declined
             reason: 業務の言葉ではなくモデルの中だけの名前なので、対応を spec/detail/model.md の「言葉の書き分け」に書いた
-          - summary: 視野の説明の「コンテナの中なら 0.0.0.0」に、--auto の条件が無い
-            at: spec/field.yaml:38
-            resolution: declined
-            reason: 視野外の範囲の説明で、検査する範囲は変わらない。正しい決まりは POL-0101・ADR-0002 にある。次に視野を変えるときに直す（spec/detail/model.md）
     - reviewer: flow-reviewer
       findings:
           - summary: Windows で持ち越しを書き出している間に取り消すと、130 でなくコマンドの値が必ず返る、という道筋を分けて書いていない
