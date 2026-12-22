@@ -35,7 +35,7 @@ requirements:
       context: file-transfer
       elements: [Transfer, INV-0406-NO-ROOT]
   - id: REQ-0005-06-CANCEL
-    ears: "send か get が、やり取りが終わらないうちに 1 回目の Ctrl-C を受けたとき、システムは途中で止め、途中まで書いたファイルを消さずに終了コード 1 で終わり、2 回目ならすぐ 130 で終わらなければならない"
+    ears: "send か get が、電話につないだ後、やり取りが終わらないうちに 1 回目の Ctrl-C を受けたとき、システムは途中で止め、途中まで書いたファイルを消さずに終了コード 1 で終わり、2 回目ならすぐ 130 で終わらなければならない"
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
     touches:
       context: file-transfer

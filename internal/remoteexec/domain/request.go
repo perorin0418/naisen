@@ -14,7 +14,7 @@ func JoinArgs(args []string) ShellCommand { return ShellCommand(strings.Join(arg
 // WorkDir は、頼まれたコマンドを実行するディレクトリ（絶対パス）。
 type WorkDir string
 
-// ResolveWorkDir は、相手が頼んだ作業ディレクトリ dir を、内線の作業ディレクトリ base を基準にした絶対パスにする。
+// ResolveWorkDir は、相手が頼んだ作業ディレクトリ dir を、通話の始まりに調べた作業ディレクトリ base を基準にした絶対パスにする。
 // 空なら base、~ はホームディレクトリ（home で取る。取れなければそのまま）。
 func ResolveWorkDir(dir, base string, home func() (string, error)) WorkDir {
 	if dir == "" {

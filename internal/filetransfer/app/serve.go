@@ -35,7 +35,7 @@ type Files interface {
 type Server struct {
 	Judge   *permission.Judge
 	Files   Files
-	WorkDir string                        // この側の内線の作業ディレクトリ
+	WorkDir string                        // 通話の始まりに調べた、この側の作業ディレクトリ
 	Notice  func(format string, a ...any) // この側の画面に知らせを出す
 }
 

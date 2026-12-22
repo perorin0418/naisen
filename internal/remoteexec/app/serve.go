@@ -41,7 +41,7 @@ type Process interface {
 type Server struct {
 	Judge    *permission.Judge
 	Launcher Launcher
-	WorkDir  string                        // この側の内線の作業ディレクトリ
+	WorkDir  string                        // 通話の始まりに調べた、この側の作業ディレクトリ
 	Notice   func(format string, a ...any) // この側の画面に知らせを出す
 }
 

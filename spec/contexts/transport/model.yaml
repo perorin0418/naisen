@@ -17,7 +17,7 @@ aggregates:
     terminal: [finished]
     invariants:
       - id: INV-0601-FRAME-LIMIT
-        statement: 1 つの枠のヘッダーとデータは、それぞれ 1 MiB まで。超える枠か、ヘッダーが JSON として読めない枠（INV-0608 の項目の型が違うものを含む。その枠で使わない項目でも同じ。知らない名前の項目は無視する）を読んだら、読み込みの誤りとして接続を閉じる（終わった理由は内線が付ける。最初の取り交わしでは「フレームが大きすぎます…」「フレームを読めません：理由」が、発信側の画面の理由になる）。データは 32 KiB 以下に分けて送る。ヘッダーの大きさは、送る側では確かめない。バイト列の形（長さ 2 つと JSON）と上限、hello の項目の名前と型は、最初の取り交わしでも使うので、通信の版を上げても、最初の取り交わしでは変えない（INV-0108）
+        statement: 1 つの枠のヘッダーとデータは、それぞれ 1 MiB まで。超える枠か、ヘッダーが JSON として読めない枠（INV-0608 のうち、枠のヘッダーの項目か hello の中の項目の型が違うものを含む。その枠で使わない項目でも同じ。msg に入れる一覧と status の答えの中身は含まない。知らない名前の項目は無視する）を読んだら、読み込みの誤りとして接続を閉じる（終わった理由は内線が付ける。最初の取り交わしでは「フレームが大きすぎます…」「フレームを読めません：理由」が、発信側の画面の理由になる）。データは 32 KiB 以下に分けて送る。ヘッダーの大きさは、送る側では確かめない。バイト列の形（長さ 2 つと JSON）と上限、t・msg・hello の中の項目の名前と型は、最初の取り交わしでも使うので、通信の版を上げても、最初の取り交わしでは変えない（INV-0108）
         rationale: 今の版のふるまいを残す。壊れた相手やほかのプログラムに、際限なくメモリを使わせない
       - id: INV-0602-WINDOW
         statement: 流れごと・向きごとに、データの受け手の返事を待たずに送ってよいデータは 1 MiB まで。数えるのはデータの中身だけ。受け手は処理し終えた量が 256 KiB 以上たまったら送り手に返し、送り手はその分だけ続きを送る
@@ -47,7 +47,8 @@ aggregates:
           - hello の中：version・number・probe・busy・auto・addr・host・user・cwd・profile・code・os・limits（ops・cmds）。version・host・user・cwd・os は空でも入れ、ほかは空なら省く。limits が無いのは限らないこと、ops は null でも省かない。UDP の問い合わせの答えも同じ JSON
           - 一覧の中：path・parent・sep・entries（name・dir・link・size・mtime）。link だけは偽なら省く
           - status の答えの中：number・waiting・inCall・peer・status。peer と status は空なら省く
-          通信路が読むのは t・id・win と流れの種類と、振り分ける名前としての op だけ（何の仕事かは解釈しない）。知らない依頼・相手に送れない・接続の終わりのときは、通信路が err を付けた結果を作る。hello は line、op ごとの項目と結果は各仕事、status の答えは console が決め、通信路は解釈せずに運ぶ（INV-0606）
+          - 型：t・op・cmd・dir・path・err・msg は文字列、id は 0 以上の 32 ビットの整数、code・win は整数、force は真偽値、hello はオブジェクト。hello の中は、version・number が整数、probe・busy・auto が真偽値、limits がオブジェクト（ops・cmds は文字列の並び）、ほかは文字列
+          通信路が値を使うのは t・id・win と流れの種類と、振り分ける名前としての op だけ（何の仕事かは解釈しない）。ほかの項目は、hello の中も含めて、型だけを確かめる（INV-0601）。知らない依頼・相手に送れない・接続の終わりのときは、通信路が err を付けた結果を作る。hello は line、op ごとの項目と結果は各仕事、status の答えは console が決め、通信路は解釈せずに運ぶ（INV-0606）
         rationale: ADR-0001 から。同じ版 3 の naisen と通話できることと、起動中の電話に単発コマンドがつながることを、コードを並べ替えた後も守る
     commands:
       - name: open_stream
