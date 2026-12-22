@@ -84,7 +84,7 @@ terms:
   - term: コマンドの語
     code_name: CommandWords
     meanings:
-      - { context: permission, definition: 頼まれたコマンドラインを sh と同じ引用符の規則で分けた語の並び。引用符の外の ; & | < > ( ) $ ` と改行、二重引用符の中の $ と ` があれば分けずに断る }
+      - { context: permission, definition: 頼まれたコマンドラインを sh と同じ引用符の規則で分けた語の並び。引用符の外の ; & | < > ( ) $ ` と改行、二重引用符の中の $ と ` 、閉じていない引用符、末尾の \ があれば分けずに断る（Windows 以外では、\ を前に付けた記号は文字として扱う） }
   - term: 終了コード
     code_name: ExitStatus
     meanings:
