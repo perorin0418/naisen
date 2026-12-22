@@ -45,7 +45,7 @@ relations:
     downstream: remote-exec
     pattern: open-host-service
     carries: [Stream]
-    rationale: AI が決めた：コマンドの実行は、標準入出力と結果（終了コード）を流れで運ぶ。流量の制御は通信路が持ち、実行は流れを読み書きするだけにする（遅い依頼が他を止めないことを、通信路だけで確かめられるようにするため）
+    rationale: AI が決めた：コマンドの実行は、標準入出力と結果（終了コード）を流れで運ぶ。流量の制御は通信路が持ち、実行は流れを読み書きするだけにする（遅い依頼が他を止めないことを、ほかの仕事と切り離して確かめられるようにするため）
   - id: REL-0003-TRANSPORT-FILE
     upstream: transport
     downstream: file-transfer
@@ -70,7 +70,7 @@ relations:
     downstream: line
     pattern: customer-supplier
     carries: [Grant]
-    rationale: ストーリー STORY-0001 から（確かめた相手とだけ）：通話の始めの取り交わし（発信と応答）で、お互いの「相手にできること」を運ぶ。発信側の限りは着信の確かめの画面に、着信側の限りは応答で発信側に届く。中身の書き方と読み方と表示の文は permission が決め、内線はそのまま運ぶ。内線は、permission の判断の口から、限っているかと表示の文を受け取り、着信の確かめ・起動時・通話の開始時・status の行に入れる
+    rationale: ストーリー STORY-0001 から（確かめた相手とだけ）：通話の始めの取り交わし（発信と応答）で、お互いの「相手にできること」を運ぶ。発信側の限りは着信の確かめの画面に、着信側の限りは応答で発信側に届く。中身の書き方と読み方と表示の文は permission が決め、内線はそのまま運ぶ。内線は、自分の側の限りを permission の判断の口から、相手の側の限りを取り交わしで届いた Grant から得て、permission の Grant が作る文を、着信の確かめ・起動時・通話の開始時・status の行に入れる
   - id: REL-0006-PERMISSION-EXEC
     upstream: permission
     downstream: remote-exec
