@@ -260,7 +260,11 @@ func TestRun(t *testing.T) {
 	c := connect(t, nil)
 	c.caller.run(t, "", "run", "echo", "hello").want(t, 0, "hello\n")
 	c.caller.run(t, "", "run", "exit", "7").want(t, 7, "")
-	c.caller.run(t, "b\na\n", "run", "sort").want(t, 0, "a\nb\n")
+	number := "cat -n | tr -d ' ' | tr '\\t' :"
+	if onWindows { // sort は、短い入力を UTF-16 と読み違えるので使わない
+		number = `findstr /n "^"`
+	}
+	c.caller.run(t, "b\na\n", "run", number).want(t, 0, "1:b\n2:a\n")
 	if r := c.caller.run(t, "", "run", "echo out&& echo err>&2"); r.code != 0 || r.out != "out\n" || strings.TrimSpace(r.err) != "err" {
 		t.Fatalf("標準出力と標準エラーが分かれない: %+v", r)
 	}
