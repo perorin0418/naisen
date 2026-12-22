@@ -82,11 +82,15 @@ func (f *HandshakeFrame) Send(w io.Writer) error {
 
 // ReadHandshake は r から枠を1つ読む。
 func ReadHandshake(r io.Reader) (*HandshakeFrame, error) {
-	f := &HandshakeFrame{}
-	if _, err := transport.Decode(r, f); err != nil {
+	// 使わない項目（id・win など）も、型が違えば読めない枠として扱う
+	var f struct {
+		transport.Frame
+		Hello *CallInfo `json:"hello"`
+	}
+	if _, err := transport.Decode(r, &f); err != nil {
 		return nil, err
 	}
-	return f, nil
+	return &HandshakeFrame{Type: f.Type, Msg: f.Msg, Hello: f.Hello}, nil
 }
 
 // Handshake は、発信した側が受け取った応答を読み解く。

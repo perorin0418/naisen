@@ -98,15 +98,38 @@ func Encode(header any, data []byte) ([]byte, error) {
 	return append(buf, data...), nil
 }
 
+// receivedFrame は、受け取った枠のヘッダーの形。通信路は hello を使わないが、型が違えば読めない枠として扱う。
+type receivedFrame struct {
+	Frame
+	Hello *struct {
+		Version int    `json:"version"`
+		Number  int    `json:"number"`
+		Probe   bool   `json:"probe"`
+		Busy    bool   `json:"busy"`
+		Auto    bool   `json:"auto"`
+		Addr    string `json:"addr"`
+		Host    string `json:"host"`
+		User    string `json:"user"`
+		Cwd     string `json:"cwd"`
+		Profile string `json:"profile"`
+		Code    string `json:"code"`
+		OS      string `json:"os"`
+		Limits  *struct {
+			Ops  []string `json:"ops"`
+			Cmds []string `json:"cmds"`
+		} `json:"limits"`
+	} `json:"hello"`
+}
+
 // DecodeFrame は r から枠を1つ読む。
 func DecodeFrame(r io.Reader) (*Frame, error) {
-	f := &Frame{}
+	f := &receivedFrame{}
 	data, err := Decode(r, f)
 	if err != nil {
 		return nil, err
 	}
 	f.Data = data
-	return f, nil
+	return &f.Frame, nil
 }
 
 // Decode は r から枠を1つ読み、ヘッダーを header に入れて、データを返す（無ければ nil）。

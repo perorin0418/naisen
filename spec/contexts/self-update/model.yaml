@@ -14,7 +14,7 @@ aggregates:
     terminal: [updated, not_needed, update_available, failed]
     invariants:
       - id: INV-0801-ASSET-CONTRACT
-        statement: リリースのビルドスクリプトは linux・darwin・windows × amd64・arm64 の 6 つを作り、名前は naisen_<v を除いた版>_<OS>_<CPU>、中身は <名前>/naisen（Windows は naisen.exe）と README.md、Windows は zip でほかは tar.gz、checksums.txt は「16 進の SHA-256・空白・名前」の行。配布ファイルの中は、ディレクトリを見ずに、最後の名前が naisen（Windows は naisen.exe）の最初のファイルを使い、無ければ誤りで終わる。self-update はこの名前と形で探す（先頭の * は除き、空白で分けて 2 つの欄の行だけ見る。探している名前の行の SHA-256 が読めなければ、その行を飛ばさずに誤りで終わる）。版の名前に _ を含めない。リリースのタグは v と版
+        statement: リリースのビルドスクリプトは linux・darwin・windows × amd64・arm64 の 6 つを作り、名前は naisen_<v を除いた版>_<OS>_<CPU>、中身は <名前>/naisen（Windows は naisen.exe）と README.md、Windows は zip でほかは tar.gz、checksums.txt は「16 進の SHA-256・空白・名前」の行。self-update は、checksums.txt からこの名前の行を探す（空白で分けて 2 つの欄の行だけを見て、名前の先頭の * は除く。その行の SHA-256 が読めなければ、飛ばさずに誤りで終わる）。取った配布ファイルからは、中のディレクトリの名前を見ずに、パスの最後の名前が naisen（Windows は naisen.exe）の最初のファイルを取り出し、無ければ誤りで終わる。版の名前に _ を含めない。リリースのタグは v と版
         rationale: field.md・strategy.md から。CI は視野外なので、スクリプトと self-update の約束をここで守る
       - id: INV-0802-CHECKSUM-MUST-MATCH
         statement: 取ったファイルの SHA-256 が checksums.txt の値と違えば、置き換えない（取得の失敗と同じく fail_download で終える）。checksums.txt は 1 MiB、配布ファイルは 200 MiB を超えたら取るのをやめる

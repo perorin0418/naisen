@@ -14,7 +14,7 @@ derives_from:
 - モデルの中だけの名前（集約・値オブジェクト）と、用語集の言葉の対応：
   - Line＝待ち受けの内線、OutgoingCall＝発信の内線の 1 回の通話（用語集の「内線」はこの両方）。LineState の「話し中」は Line の ringing と in_call の両方（電話帳では呼び出し中も話し中と答える）。
   - Execution＝1 回の run の実行、Transfer＝1 回の send・get、DirectoryListing＝1 回の一覧、Relay＝転送の接続 1 つの中継、StreamFlow＝通信路の流れ 1 つの始まりから終わりまで（Stream はその流れの形、StreamID はその番号）、Update＝1 回の self-update（用語集の SelfUpdate）、AccessPolicy＝起動のときに決まる相手にできることの限り。
-  - HandshakeFrame（最初の取り交わしの枠）と Frame（通信路の枠）は、今は同じ形。版を上げるときも変えないのは HandshakeFrame だけなので（ADR-0001）、名前を分けた。
+  - HandshakeFrame（最初の取り交わしの枠）と Frame（通信路の枠）は、今は同じ形。版で変えてよいのは、通話が始まった後の Frame の種類と項目で、HandshakeFrame は変えないので（ADR-0001・INV-0108）、名前を分けた。
   - NumberReservation＝番号の確保の口（line が決め、console の制御ソケットが中身を入れる）。
   - FileTree＝送る中身のまとまり（tar）、TransferStats＝件数と大きさ、ShellCommand＝実行するコマンドライン、AssetName・Checksum＝リリースのファイルの名前と確かめの値。
 - 用語集にはこれらを足していない。業務の言葉ではなく、モデルの中だけの名前なので、対応をここに書いた。
@@ -92,5 +92,5 @@ derives_from:
 - 値オブジェクトのうち RemotePath・TransferStats・OutputText・InputText は、コンテキストの境目では文字列・バイト列で受け渡し、型は上流の中だけで使う。Grant は、操作口と入口では判断の口（Judge）に包んで渡し、CallInfo は、操作口では内線の関数の戻り値として使うだけ。REL-0001 の Stream は、内線では自分の口（Channel）を通して使い、流れの型には触れない。gui のこちら側のパスも、解き方が同じなので RemotePath の手順で解く（INV-0401）。
 - 転送の書き方（ポートと宛先）は port-forward の関数で読み、それぞれの誤りの文は操作口が出す。
 - パーミッションの値（INV-0405・POL-0403）は、ファイルを作る infrastructure 層に置いた。OS のパーミッションの決まりと切り離せないため。電話帳の TCP の期限（1 秒・2 秒。POL-0104）も、接続を作る infrastructure 層に置いた（UDP の返事を待つ 800 ms は application 層）。
-- 並べ替えで残した違いは 1 つ。最初の枠の、使わない項目（id・win など）の型が違うとき、前は読めない枠として切ったが、今は無視する。通話が始まった後の枠に付いた hello の型が違うときも同じ。naisen どうしでは起きない。
+- 使わない項目の型が違う枠も、読めない枠として扱う（INV-0601。前の版のコードと同じ）。そのため、枠を読む所では、HandshakeFrame は通信路の項目の型も、通信路は hello の項目の型も確かめる。
 - 同じ名前で意味の違うもの：permission の `Grant`（相手にできること）と、transport の流量の空きを増やす関数 `Grant`。`Phone`・`OnCall` は、line の application 層（電話そのもの）と console の infrastructure 層（制御ソケットの側から見た電話）にある。区分が違うので、名前は変えていない。

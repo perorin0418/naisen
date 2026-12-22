@@ -54,8 +54,8 @@ terms:
     code_name: WorkDir
     meanings:
       - { context: line, definition: その内線の naisen を起動したディレクトリ。発信の情報として相手に見せる }
-      - { context: remote-exec, definition: 受ける側が、頼まれたコマンドを実行するディレクトリ。既定は受ける側の内線の作業ディレクトリ。run -C で変えられる（相対パスは作業ディレクトリが基準、~ は受ける側のホーム） }
-      - { context: file-transfer, definition: 受ける側が、頼まれた相対パスを解く基準。受ける側の内線の作業ディレクトリと同じ値で、~ の扱いも remote-exec と同じ }
+      - { context: remote-exec, definition: 受ける側が、頼まれたコマンドを実行するディレクトリ。既定は、受ける側の電話のプロセスが通話の始まりに調べた、自分の作業ディレクトリ（ふつうは内線の作業ディレクトリと同じ）。run -C で変えられる（相対パスは作業ディレクトリが基準、~ は受ける側のホーム） }
+      - { context: file-transfer, definition: 受ける側が、頼まれた相対パスを解く基準。remote-exec の既定と同じ、通話の始まりに調べた値で、~ の扱いも remote-exec と同じ }
   - term: 流れ
     code_name: Stream
     meanings:

@@ -132,4 +132,4 @@ relations:
     downstream: console
     pattern: conformist
     carries: [ReleaseVersion]
-    rationale: AI が決めた：版の比べ方・置き換えの手順は self-update が持ち、操作口は結果（今の版・新しい版・置き換えたか）を表示し、起動のときに後片付けを呼ぶだけにする。配布ファイルの名前と形は self-update が決め（INV-0801）、操作口のビルドスクリプト（scripts）がそれに合わせる
+    rationale: AI が決めた：版の比べ方・置き換えの手順は self-update が持ち、操作口は結果（今の版・新しい版・置き換えたか）を表示し、起動のときに後片付けを呼ぶだけにする。配布ファイルの名前と形は self-update が決め（INV-0801）、操作口のビルドスクリプト（scripts）がそれに合わせる。スクリプトは AssetName・Checksum の型を使わず、文の約束に合わせるだけなので、carries に入れない

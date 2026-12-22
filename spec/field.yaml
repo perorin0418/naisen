@@ -47,6 +47,6 @@ out_of_field:
   - item: GitHub Actions のワークフロー（.github/workflows/build.yml）
     reason: sdh が読めない設定ファイルで、実行は GitHub の上で起きる。代わりに CI の実行結果（テスト・ビルド・Releases への公開）で確認する
   - item: Claude Code のプラグインの配布物（.claude-plugin/・skills/naisen/SKILL.md）
-    reason: 作り直しの範囲には入る（STORY-0001）が、コードではなく Claude Code が読む使い方の文書で、Claude Code がどう解釈するかは観測できない。console のコマンドの書き方を変えたときは同じ変更で SKILL.md を直し、README の使い方の節と SKILL.md のコマンドとフラグが、どちらも naisen help に載っていることを受入基準（AC-0008-22）で確かめ、互いの過不足と説明の文は人と AI レビュアーが読んで確かめる
+    reason: 作り直しの範囲には入る（STORY-0001）が、コードではなく Claude Code が読む使い方の文書で、Claude Code がどう解釈するかは観測できない。console のコマンドの書き方を変えたときは同じ変更で SKILL.md を直し、README の使い方の節と SKILL.md のコマンドが naisen help に、フラグが naisen help か naisen help <サブコマンド> に載っていることを受入基準（AC-0008-22）で確かめ、互いの過不足と説明の文は人と AI レビュアーが読んで確かめる
   - item: 外部のライブラリ（golang.org/x/term・golang.org/x/sys）の内部の振る舞い
     reason: 依存先の内部で、観測しない。代わりに使う側のテストで確認する

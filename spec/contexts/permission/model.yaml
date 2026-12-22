@@ -20,7 +20,7 @@ aggregates:
         statement: 一覧（ls）は、ls・send・get のどれかを許していれば見せる
         rationale: 今の版のふるまいを残す。gui で一覧を見ながら送る・受け取るため
       - id: INV-0203-ALLOW-CMD
-        statement: --allow-cmd は何回でも書ける。表示には、語に分けて空白 1 つでつなぎ直した形を使う。空のもの・語に分けられないものは起動の誤り（2）。空の引用符（''）は、空の語 1 つとして受け付ける。--allow を書いて run を入れずに --allow-cmd を使うと起動の誤り（2）。--allow を省いて --allow-cmd だけなら、依頼の種類は限らず run のコマンドだけを限る
+        statement: --allow-cmd は何回でも書ける。表示には、語に分けて空白 1 つでつなぎ直した形を使う。空のもの・語に分けられないものは起動の誤り（2）。値の中に書いた空の引用符（シェルでは --allow-cmd "''"）は、空の語 1 つとして受け付ける。--allow を書いて run を入れずに --allow-cmd を使うと起動の誤り（2）。--allow を省いて --allow-cmd だけなら、依頼の種類は限らず run のコマンドだけを限る
         rationale: 今の版のふるまいを残す。矛盾した指定を起動の前に止める。誤りの文は、--allow か --allow-cmd の名前と理由を含む
       - id: INV-0204-CMD-PREFIX
         statement: --allow-cmd で限っているときの run は、頼まれたコマンドラインを語に分け（空なら断る）、許したコマンドの語の並びで始まるときだけ通す。コマンド名は、Windows 以外は文字どおり、Windows は大文字と小文字と末尾の .exe を区別せずに比べる。分けた語は remote-exec にそのまま渡す
