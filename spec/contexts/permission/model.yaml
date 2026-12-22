@@ -37,9 +37,9 @@ aggregates:
           - 限っていない（--allow も --allow-cmd も無い）：naisen status では「何でも（run・send・get・ls・forward）」。着信の確かめの画面では、今の版のとおり「受けると、相手はこのマシンで <ユーザー> の権限でコマンドを実行し、ファイルを読み書きできます」。起動時と通話の開始時の行は出さない
           - none：「なし」
           - --allow-cmd だけ（依頼の種類は限らない）：run・send・get・ls・forward をすべて並べ、run にコマンドの限りを付ける（「run（git status・make だけ）、send、get、ls、forward」）
-          - それ以外：許す名前を run・send・get・ls・forward の順に「、」でつなぐ。run にコマンドの限りがあれば「run（git status・make だけ）」。send か get を許して ls を書いていなければ、最後に「ls（send・get に伴う一覧）」を足す
+          - それ以外：許す名前を run・send・get・ls・forward の順に「、」でつなぐ。run にコマンドの限りがあれば「run（git status・make だけ）」。send か get を許して ls を書いていないとき、一覧は見せる（INV-0202）が、この文には ls を出さない
           限っているとき（none・--allow-cmd だけ・それ以外）は、起動時と通話の開始時の行に出し、着信の確かめの画面では「受けると、相手はこのマシンで <ユーザー> の権限で、次のことができます：<この文>」と出す
-        rationale: FLOW-0002 の通しの約束を permission の側で守る。一覧を表示に含めるのは人の答え（出す）による（今の版からの変更）
+        rationale: 今の版のふるまい。FLOW-0002 の通しの約束を permission の側で守る
       - id: INV-0208-REFUSAL
         statement: 断ったときは、結果に「相手は <名前> を許していません」（run のコマンドなら「相手は、このコマンドを許していません（許しているのは …）」）を付ける。断ったことは、依頼を受けた各コンテキストが、受ける側の画面に自分の文で知らせる
         rationale: 今の版のふるまいを残す。頼む側が断られた理由を知り、受ける側が断ったことを知る
