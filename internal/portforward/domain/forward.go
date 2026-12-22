@@ -30,6 +30,9 @@ func TargetPort(s string) error {
 	return nil
 }
 
+// DefaultBind は、頼む側で待ち受けるアドレスの既定。
+const DefaultBind = "127.0.0.1"
+
 // DefaultHost は、宛先のホストを省いたときの、受ける側から見たホスト。
 const DefaultHost = "localhost"
 
@@ -69,6 +72,9 @@ func (r *Relay) finishIfDone() {
 		r.state = closed
 	}
 }
+
+// Abort は、取り消しか、途中で読み書きできなくなって中継をやめたことを記録する。
+func (r *Relay) Abort() { r.state = closed }
 
 // Relaying は、まだ中継しているかを返す。
 func (r *Relay) Relaying() bool { return r.state == relaying }

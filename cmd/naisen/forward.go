@@ -3,20 +3,22 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io"
 	"os"
 
+	consoleapp "github.com/perorin0418/naisen/internal/console/app"
 	consoleinfra "github.com/perorin0418/naisen/internal/console/infra"
 	forwardapp "github.com/perorin0418/naisen/internal/portforward/app"
 	forward "github.com/perorin0418/naisen/internal/portforward/domain"
 	forwardinfra "github.com/perorin0418/naisen/internal/portforward/infra"
-	transportinfra "github.com/perorin0418/naisen/internal/transport/infra"
+	transport "github.com/perorin0418/naisen/internal/transport/domain"
 )
 
 func cmdForward(args []string) int {
 	var spec forward.ForwardSpec
 	var line *int
 	fs, ok := parseFlags("forward", args, func(fs *flag.FlagSet) {
-		fs.StringVar(&spec.Bind, "bind", "127.0.0.1", "")
+		fs.StringVar(&spec.Bind, "bind", forward.DefaultBind, "")
 		line = lineFlag(fs)
 	})
 	if !ok {
@@ -38,7 +40,7 @@ func cmdForward(args []string) int {
 	n, err := lineChoice.ForCommand(*line)
 	if err != nil {
 		errorf("%v", err)
-		return 255
+		return consoleapp.NoPhone
 	}
 	ln, err := forwardinfra.Listen(spec)
 	if err != nil {
@@ -47,23 +49,7 @@ func cmdForward(args []string) int {
 	}
 	defer ln.Close()
 	logf("%s → 相手側の %s を転送しています（番号 %d の電話。終わるには Ctrl-C）", ln.Addr(), spec.Target, n)
-	for {
-		conn, err := ln.Accept()
-		if err != nil {
-			errorf("%v", err)
-			return 1
-		}
-		go func() {
-			defer conn.Close()
-			c, err := consoleinfra.Dial(n)
-			if err != nil {
-				errorf("%v", err)
-				return
-			}
-			defer c.Close()
-			if err := (forwardapp.Forward{Target: spec.Target}).Do(transportinfra.NewRequest(c), conn); err != nil {
-				errorf("%s からの接続: %v", conn.RemoteAddr(), err)
-			}
-		}()
-	}
+	err = forwardapp.Forward{Target: spec.Target}.Serve(ln, func() (*transport.Stream, io.Closer, error) { return consoleinfra.Open(n) }, errorf)
+	errorf("%v", err)
+	return 1
 }

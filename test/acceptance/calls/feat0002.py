@@ -40,7 +40,8 @@ def ac_0002_02():
     s.settimeout(1)
     s.sendto(b'{"naisen":"?","version":2}', ('127.0.0.1', 7651))
     answer = json.loads(s.recv(4096))
-    ok('「?」への答え', answer, answer['number'] == 1 and answer['version'] == 3)
+    eq('「?」への答え', answer, {
+        'version': 3, 'number': 1, 'auto': True, 'host': HOST, 'user': ME, 'cwd': path('cwd'), 'os': 'linux'})
     s.sendto(b'{"naisen":"x"}', ('127.0.0.1', 7651))
     try:
         answer = s.recv(4096)

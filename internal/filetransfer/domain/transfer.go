@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -150,26 +151,24 @@ const (
 	cancelled
 )
 
-func (t *Transfer) end(s transferState) {
-	if t.state <= transferring {
-		t.state = s
+// move は、今の状態が from のどれかのときだけ to に進める。
+func (t *Transfer) move(to transferState, from ...transferState) {
+	if slices.Contains(from, t.state) {
+		t.state = to
 	}
 }
 
 // Refuse は、permission が断ったことを記録する。
-func (t *Transfer) Refuse() { t.end(refused) }
+func (t *Transfer) Refuse() { t.move(refused, requested) }
 
 // Accept は、やり取りを始めたことを記録する。
-func (t *Transfer) Accept() { t.end(transferring) }
+func (t *Transfer) Accept() { t.move(transferring, requested) }
 
 // Complete は、置き終えた（get なら渡し終えた）ことを記録する。
-func (t *Transfer) Complete() { t.end(completed) }
+func (t *Transfer) Complete() { t.move(completed, transferring) }
 
 // Fail は、失敗したことを記録する。
-func (t *Transfer) Fail() { t.end(failed) }
+func (t *Transfer) Fail() { t.move(failed, requested, transferring) }
 
 // Cancel は、取り消されたことを記録する。途中まで書いたファイルは残る。
-func (t *Transfer) Cancel() { t.end(cancelled) }
-
-// Open は、まだ終わっていないかを返す。
-func (t *Transfer) Open() bool { return t.state <= transferring }
+func (t *Transfer) Cancel() { t.move(cancelled, requested, transferring) }

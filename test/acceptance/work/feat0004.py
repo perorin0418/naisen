@@ -68,7 +68,8 @@ def ac_0004_08():
     with Pair() as p:
         run = p.a.popen('run', 'while :; do echo line; done')
         eq('読んだ 1 行', run.stdout.readline(), b'line\n')
-        show('閉じる前に相手側で動いているコマンドの数', len(commands('echo line')))
+        running = len(commands('echo line'))
+        ok('閉じる前に相手側で動いているコマンドの数', running, running >= 1)
         run.stdout.close()
         run.wait(10)
         eq('naisen run を終わらせたシグナル', signal.Signals(-run.returncode).name, 'SIGPIPE')
@@ -244,7 +245,7 @@ def ac_0004_29():
             p.a.naisen('run', 'true')
             time.sleep(0.2)
             lines = [x for x in p.b.screen.replace('\r', '').split('\n') if x.startswith('← ')]
-            ok(f'受ける側の画面の知らせ（{args}）', lines, any(x.startswith(want) for x in lines))
+            ok(f'受ける側の画面の知らせ（{args}）', lines, len(lines) == 1 and lines[0].startswith(want))
 
 
 def ac_0004_30():

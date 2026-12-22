@@ -32,7 +32,6 @@ type Gui struct {
 	Page     []byte
 	Disk     filetransfer.GuiDisk
 	NoOpen   bool
-	In       *line.Input
 	Screen   *line.Screen
 
 	files filetransfer.Gui
@@ -74,11 +73,12 @@ func (g *Gui) Run() error {
 		g.Screen.Log("ブラウザーで上の URL を開いてください（終わるには Ctrl-C）")
 	}
 
+	in := NewInput(false) // Ctrl-C は、ウィンドウを開いてから受け取る
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
 	for {
 		select {
-		case <-g.In.Interrupt:
+		case <-in.Interrupt:
 			fmt.Fprintln(g.Screen.Out)
 			return nil
 		case <-tick.C:
@@ -97,8 +97,11 @@ func (g *Gui) Run() error {
 	}
 }
 
-func (g *Gui) connect() (*transport.Stream, io.Closer, error) {
-	c, err := Dial(g.Line)
+func (g *Gui) connect() (*transport.Stream, io.Closer, error) { return Open(g.Line) }
+
+// Open は、番号 n の電話につないで新しい流れを始める。使い終わったら閉じる。
+func Open(n int) (*transport.Stream, io.Closer, error) {
+	c, err := Dial(n)
 	if err != nil {
 		return nil, nil, err
 	}

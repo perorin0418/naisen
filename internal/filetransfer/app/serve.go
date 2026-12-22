@@ -4,6 +4,7 @@ package app
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"io"
 	"sync/atomic"
 
@@ -164,7 +165,11 @@ func (s *Server) get(st *transport.Stream, t *domain.Transfer) outcome {
 	}()
 	stats, err := pack(cw, s.Files, src)
 	if err != nil {
-		t.Fail()
+		if errors.Is(err, transport.ErrCanceled) {
+			t.Cancel()
+		} else {
+			t.Fail()
+		}
 		s.Notice("← ファイルを渡せませんでした: %v", err)
 		return failure(err)
 	}

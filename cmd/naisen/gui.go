@@ -41,7 +41,7 @@ func cmdGui(args []string) int {
 	}
 	g := &consoleinfra.Gui{
 		Line: number, LocalDir: localDir, Self: selfName(), Page: ui.GuiPage, Disk: transferinfra.Disk{},
-		NoOpen: noOpen, In: consoleinfra.NewInput(false), Screen: newScreen(),
+		NoOpen: noOpen, Screen: newScreen(),
 	}
 	if err := g.Run(); err != nil {
 		errorf("待ち受けられません: %v", err)

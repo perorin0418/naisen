@@ -56,13 +56,18 @@ func (u *Update) Found(rel *Release) Decision {
 }
 
 // Verified は、取ったファイルを確かめ終えたことを記録する。
-func (u *Update) Verified() { u.state = replacing }
+func (u *Update) Verified() {
+	if u.state == downloading {
+		u.state = replacing
+	}
+}
 
 // Replaced は、置き換え終えたことを記録する。
-func (u *Update) Replaced() { u.state = updated }
+func (u *Update) Replaced() {
+	if u.state == replacing {
+		u.state = updated
+	}
+}
 
 // Fail は、失敗したことを記録する。
 func (u *Update) Fail() { u.state = failed }
-
-// Done は、終わったか（置き換えた・要らなかった・失敗した）を返す。
-func (u *Update) Done() bool { return u.state >= updated }

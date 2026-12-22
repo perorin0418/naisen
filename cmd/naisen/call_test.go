@@ -96,7 +96,8 @@ func pair(t *testing.T) (host, caller *testCall, err error) {
 
 func runOn(c *testCall, command, dir string, stdin io.Reader, stdout, stderr io.Writer, cancel <-chan struct{}) (int, error) {
 	r := execapp.Request{Command: command, Dir: dir, Stdin: stdin, Stdout: stdout, Stderr: stderr, Cancel: cancel}
-	return r.Do(c.request())
+	code, err := r.Do(c.request())
+	return int(code), err
 }
 
 var testFiles = filetransferapp.Client{Files: transferinfra.Disk{}}

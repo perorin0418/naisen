@@ -52,34 +52,32 @@ func newScreen() *lineapp.Screen {
 // newPhone は電話を組み立てる。waiting は着信を待つ電話か。
 func newPhone(judge *permission.Judge, waiting bool) *lineapp.Phone {
 	ctl := &consoleinfra.Phone{Waiting: waiting}
-	in := consoleinfra.NewInput(consoleinfra.IsTerminal(os.Stdin))
-	local := lineinfra.LocalInfo()
-	handlers := newHandlers(judge, local.Cwd)
-	return &lineapp.Phone{
-		In: in, Screen: newScreen(), Net: lineinfra.Network{}, Reservation: ctl,
-		Judge: judge, Local: local, InContainer: lineinfra.InContainer(),
-		Connect: func(conn io.ReadWriteCloser, call *lineapp.OnCall) lineapp.Channel {
-			mux := transportinfra.NewMux(conn, call.Caller, call, handlers)
-			ctl.SetCall(call, mux)
-			return mux
+	phone := &lineapp.Phone{
+		OpenInput: func() *lineapp.Input { return consoleinfra.NewInput(consoleinfra.IsTerminal(os.Stdin)) },
+		Screen:    newScreen(), Net: lineinfra.Network{}, Reservation: ctl,
+		Judge: judge, Local: lineinfra.LocalInfo(), InContainer: lineinfra.InContainer(), WorkDir: lineinfra.WorkDir,
+		Connect: func(conn io.ReadWriteCloser, call *lineapp.OnCall) (lineapp.Channel, func()) {
+			mux := transportinfra.NewMux(conn, call.Caller, call, newHandlers(judge, call.WorkDir))
+			return mux, func() { ctl.SetCall(call, mux) }
 		},
 		Disconnect: func() { ctl.SetCall(nil, nil) },
-		Prompt: func(call *lineapp.OnCall) {
-			p := &consoleapp.Prompt{
-				In: in, Out: os.Stdout, Err: os.Stderr, Error: errorf, Number: ctl.Number(),
-				Request: ctl.Request, Files: transferapp.Client{Files: transferinfra.Disk{}},
-				List: func(st *transport.Stream, dir string) error {
-					return ui.ShowRemote(st, dir, false, os.Stdout, os.Stderr)
-				},
-				OpenGui: func() {
-					if err := consoleinfra.StartGui(ctl.Number(), os.Stderr); err != nil {
-						errorf("%v", err)
-					}
-				},
-			}
-			p.Run(call)
-		},
 	}
+	phone.Prompt = func(call *lineapp.OnCall) {
+		p := &consoleapp.Prompt{
+			In: phone.In, Out: os.Stdout, Err: os.Stderr, Error: errorf, Number: ctl.Number(),
+			Request: ctl.Request, Files: transferapp.Client{Files: transferinfra.Disk{}},
+			List: func(st *transport.Stream, dir string) error {
+				return ui.ShowRemote(st, dir, false, os.Stdout, os.Stderr)
+			},
+			OpenGui: func() {
+				if err := consoleinfra.StartGui(ctl.Number(), os.Stderr); err != nil {
+					errorf("%v", err)
+				}
+			},
+		}
+		p.Run(call)
+	}
+	return phone
 }
 
 // newHandlers は、相手からの依頼の種類ごとの処理先を作る。dir は、この側の作業ディレクトリ。

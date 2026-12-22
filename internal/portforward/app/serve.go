@@ -56,7 +56,11 @@ func (s *Server) relay(st *transport.Stream, r *domain.Relay) error {
 		case <-stop:
 		}
 	}()
-	return relay(conn, st, r)
+	err = relay(conn, st, r)
+	if err != nil {
+		r.Abort()
+	}
+	return err
 }
 
 // relay は conn と相手（流れ）の間で、両方向にデータを中継する。

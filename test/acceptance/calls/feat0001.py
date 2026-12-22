@@ -155,8 +155,9 @@ def ac_0001_14():
     line, caller = ring()
     mark = line.mark()
     line.type(' YES \n')
-    has('着信側の画面', line.wait('相手: ', mark=mark), CONNECTED, '相手: ')
-    has('発信側の画面', caller.wait('相手: '), CONNECTED, '相手: ')
+    peer = f'番号 1 と{CONNECTED}（相手: {ME}@{HOST}、作業ディレクトリ '
+    has('着信側の画面', line.wait('相手: ', mark=mark), peer + path('caller') + '）')
+    has('発信側の画面', caller.wait('相手: '), peer + path('cwd') + '）')
 
 
 def ac_0001_15():
@@ -205,9 +206,9 @@ def ac_0001_19():
 
 
 def ac_0001_20():
-    line = listen('--auto')
+    line = listen('--auto', '--number', '40')
     has('起動の知らせ', line.screen, '確かめずに受けます')
-    call(cwd=path('caller'))
+    call('40', cwd=path('caller'))
     line.wait(CONNECTED)
     has('受けたときの画面', line.screen,
         f'自動で着信を受けました: {ME}@{HOST}（番号 1、作業ディレクトリ {path("caller")}）', CONNECTED)
@@ -349,7 +350,7 @@ def ac_0001_35():
     # naisen hangup の終了コードは見ない（電話のプロセスが返事より先に終わることがある）
     naisen('hangup', sock='c1')
     eq('発信側の終了コード', caller.exit_code(), 0)
-    has('発信側の画面', caller.screen, '電話を切りました')
+    has('発信側の画面', caller.screen, 'naisen: 電話を切りました')
     line.wait('相手が電話を切りました', mark=mark)
     has('着信側の画面', line.wait(WAITING, mark=mark), '相手が電話を切りました')
     has('もう一度かけた発信側の画面', call('1').screen, CONNECTED)

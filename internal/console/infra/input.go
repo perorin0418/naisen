@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 
 	"golang.org/x/term"
@@ -53,4 +54,10 @@ func Interrupts(w io.Writer, code int) <-chan struct{} {
 		}
 	}()
 	return cancel
+}
+
+// LineEnv は、使う電話の番号の指定（環境変数 NAISEN_LINE）。無いか、数でなければ 0。
+func LineEnv() int {
+	n, _ := strconv.Atoi(os.Getenv("NAISEN_LINE"))
+	return n
 }

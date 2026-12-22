@@ -326,7 +326,7 @@ def ac_0005_31():
         before = p.b.screen
         has('受ける側の画面', before, '← 相手がファイルを送ってきます → ', '← 受け取りました: ',
             '← 相手にファイルを渡します: ', '← 渡しました')
-        p.a.naisen('ls')
+        eq('ls の終了コード', p.a.naisen('ls').code, 0)
         time.sleep(0.3)
         eq('ls で受ける側の画面に増えたもの', p.b.screen[len(before):], '')
 

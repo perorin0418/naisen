@@ -72,6 +72,7 @@ func (p *Phone) Listen(o ListenOptions) int {
 	// 問い合わせ（電話帳）には、いつでも答える。
 	calls := make(chan Incoming)
 	go p.receive(door, line, calls)
+	p.In = p.OpenInput()
 
 	p.announce(bind, line)
 	for {

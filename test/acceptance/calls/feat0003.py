@@ -115,7 +115,11 @@ def ac_0003_03():
     call('1')
     r = ask_all()
     eq('終了コード', codes(r), {'run': 126, 'send': 1, 'get': 1, 'ls': 1})
+    for kind in ('run', 'send', 'get', 'ls'):
+        has(f'{kind} の標準エラー出力', r[kind].err, f'相手は {kind} を許していません')
     has('forward の画面', r['forward'][1], '相手は forward を許していません')
+    eq('相手側に s.txt がある', os.path.exists(path('srv') + '/s.txt'), False)
+    eq('こちら側に g.txt がある', os.path.exists(path('cli') + '/g.txt'), False)
 
 
 def ac_0003_04():
@@ -155,7 +159,7 @@ def ac_0003_06():
         r = naisen('ls', sock='c1')
         if kind == 'run':
             eq(f'--allow {kind} の終了コード', r.code, 1)
-            show(f'--allow {kind} の標準エラー出力', r.err)
+            has(f'--allow {kind} の標準エラー出力', r.err, '相手は ls を許していません')
         else:
             eq(f'--allow {kind} の終了コード', r.code, 0)
             ok(f'--allow {kind} の一覧', r.out, ' g\n' in r.out)
@@ -210,6 +214,7 @@ def ac_0003_13():
     call('1')
     write(path('cwd') + '/a')
     eq('send の終了コード', naisen('send', 'a', sock='c1').code, 0)
+    eq('相手側に a がある', os.path.exists(path('srv') + '/a'), True)
     refused('run true', run('true'))
 
 
@@ -263,7 +268,7 @@ def ac_0003_19():
 def ac_0003_20():
     limited = listen('--allow', 'get', tty=True)
     free = listen(tty=True)
-    for line, number, want in ((limited, '1', '次のことができます: get'),
+    for line, number, want in ((limited, '1', '次のことができます: get\r\n'),
                                (free, '2', 'コマンドを実行し、ファイルを読み書きできます')):
         Phone('call', '--allow', 'run', number, sock='c' + number)
         line.wait('受けますか')
@@ -274,6 +279,9 @@ def ac_0003_21():
     line = start()
     call('--allow', 'get', '1')
     has('着信側の通話の開始時の画面', line.wait('こちらが相手でできること: get\n'), 'こちらが相手でできること: get\n')
+    r = naisen('run', 'true')
+    eq('着信側の run の終了コード', r.code, 126)
+    has('着信側の run の標準エラー出力', r.err, '相手は run を許していません')
 
 
 def ac_0003_22():

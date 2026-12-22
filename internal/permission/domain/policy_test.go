@@ -115,3 +115,32 @@ func TestAC_0003_12_Command(t *testing.T) {
 		t.Error("git2 status が断られない")
 	}
 }
+
+// Windows では \ をそのままの文字にする（INV-0205）。それ以外では、\ と改行は改行の文字になる。
+func TestSplitBackslash(t *testing.T) {
+	for _, c := range []struct {
+		in      string
+		windows bool
+		want    []string
+	}{
+		{`C:\bin\git.exe status`, true, []string{`C:\bin\git.exe`, "status"}},
+		{`dir C:\`, true, []string{"dir", `C:\`}},
+		{"echo a\\\nb", false, []string{"echo", "a\nb"}},
+	} {
+		got, err := Split(c.in, c.windows)
+		if err != nil || !slices.Equal(got, c.want) {
+			t.Errorf("%q（Windows %v）: %q %v（期待 %q）", c.in, c.windows, got, err, c.want)
+		}
+	}
+	if got, err := Split(`echo "\$x"`, true); err == nil {
+		t.Errorf("Windows で \"\\$x\" が許される: %q", got)
+	}
+}
+
+// 空白だけの --allow も、付けていないのと同じ（INV-0201）。
+func TestBlankAllow(t *testing.T) {
+	p, err := Declare("  ", nil, false)
+	if err != nil || p.Grant() != nil {
+		t.Errorf("空白だけの --allow で限られる: %v", err)
+	}
+}

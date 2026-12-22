@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 
+	consoleapp "github.com/perorin0418/naisen/internal/console/app"
 	consoleinfra "github.com/perorin0418/naisen/internal/console/infra"
 	updateapp "github.com/perorin0418/naisen/internal/selfupdate/app"
 	update "github.com/perorin0418/naisen/internal/selfupdate/domain"
@@ -34,7 +35,7 @@ func cmdSelfUpdate(args []string) int {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go func() {
-		<-interrupts()
+		<-interrupts(consoleapp.ForcedExit)
 		cancel()
 	}()
 

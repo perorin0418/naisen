@@ -15,8 +15,14 @@ func LocalInfo() domain.CallInfo {
 	if u, err := user.Current(); err == nil {
 		h.User = u.Username
 	}
-	h.Cwd, _ = os.Getwd()
+	h.Cwd = WorkDir()
 	return h
+}
+
+// WorkDir は今の作業ディレクトリを返す。分からなければ空。
+func WorkDir() string {
+	dir, _ := os.Getwd()
+	return dir
 }
 
 // HostEnv は、かける先のホストの指定（環境変数 NAISEN_HOST）。

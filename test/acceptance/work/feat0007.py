@@ -282,7 +282,7 @@ def ac_0007_10():
         for _ in range(10):
             wire.send({'t': 'stdin', 'id': 1}, b'x' * 30720)
         windows = wait(lambda: wire.of('window'), 5, 'window の枠')
-        ok('返った window の枠', windows, all(h['id'] == 1 for h in windows))
+        ok('返った window の枠', windows, all(h['id'] == 1 and h['win'] >= 262144 for h in windows))
         wire.send({'t': 'stdin-eof', 'id': 1})
         wire.result(1)
         eq('cat が返したバイト数', wire.received(), 307200)
@@ -321,7 +321,8 @@ def ac_0007_13():
             start = time.time()
             (p.a if name == '発信側' else p.b).naisen('hangup')
             code = run.wait(5)
-            show(f'{name}で切ってから終わるまでの秒数', round(time.time() - start, 2))
+            seconds = round(time.time() - start, 2)
+            ok(f'{name}で切ってから終わるまでの秒数', seconds, seconds <= 5)
             eq(f'{name}で切ったときの naisen run の終了コード', code, 255)
             wait(lambda: not commands('sleep 60'), 3, '相手側の sleep が止まる')
             eq('相手側に残ったプロセス', commands('sleep 60'), [])

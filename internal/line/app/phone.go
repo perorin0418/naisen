@@ -19,15 +19,20 @@ type Channel interface {
 
 // Phone は1つの電話（待ち受けの内線か、発信の内線）が使うもの。
 type Phone struct {
-	In          *Input
+	In *Input
+	// OpenInput は、Ctrl-C と入力行を受け取り始める。待ち受けの内線は番号を確保してから、発信の内線は始めに呼ぶ。
+	OpenInput   func() *Input
 	Screen      *Screen
 	Net         Network
 	Reservation domain.NumberReservation
 	Judge       *permission.Judge
 	Local       domain.CallInfo // この側の情報（番号などは、決まってから入れる）
 	InContainer bool
+	// WorkDir は、今の作業ディレクトリを返す。相手からの依頼の基準なので、通話の始まりごとに決める。
+	WorkDir func() string
 	// Connect は、受けた（受けられた）通話の接続の上に通信路を作る。
-	Connect func(conn io.ReadWriteCloser, call *OnCall) Channel
+	// publish は、通話を単発コマンド（status・hangup など）に見せる。call に通信路が入ってから呼ぶ。
+	Connect func(conn io.ReadWriteCloser, call *OnCall) (ch Channel, publish func())
 	// Disconnect は、通話が終わったときに呼ばれる。
 	Disconnect func()
 	// Prompt は、端末があるときに、通話が終わるか、切ると入力されるまで対話プロンプトを続ける。
@@ -38,7 +43,8 @@ type Phone struct {
 type OnCall struct {
 	domain.Call
 	Local, Remote domain.CallInfo
-	Caller        bool // 発信した側か
+	Caller        bool   // 発信した側か
+	WorkDir       string // 相手からの依頼の基準にする、この側の作業ディレクトリ
 
 	Judge   *permission.Judge // 相手に許すこと
 	channel Channel
@@ -63,7 +69,7 @@ func (c *OnCall) Status() string {
 		fmt.Fprintf(&b, " koya プロファイル %s", r.Profile)
 	}
 	fmt.Fprintf(&b, "\n  相手の作業ディレクトリ: %s\n", r.Cwd)
-	fmt.Fprintf(&b, "  自分の作業ディレクトリ: %s\n", c.Local.Cwd)
+	fmt.Fprintf(&b, "  自分の作業ディレクトリ: %s\n", c.WorkDir)
 	fmt.Fprintf(&b, "  相手がこちらでできること: %s\n", c.Judge.Grant().Describe())
 	fmt.Fprintf(&b, "  こちらが相手でできること: %s", r.Limits.Describe())
 	return b.String()
@@ -78,9 +84,11 @@ func (p *Phone) announceLimits() {
 
 // talk は通話を始め、終わるまで対話プロンプト（または待機）を続ける。
 func (p *Phone) talk(conn io.ReadWriteCloser, remote domain.CallInfo, caller bool) {
-	call := &OnCall{Local: p.Local, Remote: remote, Caller: caller, Judge: p.Judge}
+	call := &OnCall{Local: p.Local, Remote: remote, Caller: caller, WorkDir: p.WorkDir(), Judge: p.Judge}
 	call.Started = time.Now()
-	call.channel = p.Connect(conn, call)
+	channel, publish := p.Connect(conn, call)
+	call.channel = channel
+	publish()
 	defer p.Disconnect()
 	go call.channel.Run()
 	p.Screen.Log("番号 %d と通話を始めました（相手: %s@%s、作業ディレクトリ %s）", remote.Number, remote.User, remote.Host, remote.Cwd)

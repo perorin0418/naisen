@@ -35,6 +35,7 @@ func (p *Phone) Call(t Target, hostEnv string) int {
 	defer out.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	p.In = p.OpenInput()
 
 	// 番号を省いたら、待っている内線を探す
 	if out.Number == 0 {

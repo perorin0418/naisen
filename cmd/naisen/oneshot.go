@@ -6,7 +6,6 @@ import (
 	"io"
 	"net"
 	"os"
-	"strconv"
 
 	consoleapp "github.com/perorin0418/naisen/internal/console/app"
 	consoleinfra "github.com/perorin0418/naisen/internal/console/infra"
@@ -34,13 +33,12 @@ func parseFlags(name string, args []string, def func(fs *flag.FlagSet)) (*flag.F
 	return fs, true
 }
 
-// interrupts は Ctrl-C を取り消しの合図に変える。2回目の Ctrl-C で強制終了する。
-func interrupts() <-chan struct{} { return consoleinfra.Interrupts(os.Stderr, execapp.ForcedExit) }
+// interrupts は Ctrl-C を取り消しの合図に変える。2回目の Ctrl-C で、終了コード code で強制終了する。
+func interrupts(code int) <-chan struct{} { return consoleinfra.Interrupts(os.Stderr, code) }
 
 // lineFlag は --line（どの電話を使うか）を fs に足す。既定は環境変数 NAISEN_LINE。
 func lineFlag(fs *flag.FlagSet) *int {
-	def, _ := strconv.Atoi(os.Getenv("NAISEN_LINE"))
-	return fs.Int("line", def, "")
+	return fs.Int("line", consoleinfra.LineEnv(), "")
 }
 
 var lineChoice = consoleapp.LineChoice{Lines: consoleinfra.Lines{}}
@@ -75,21 +73,18 @@ func cmdRun(args []string) int {
 	}
 	c, ok := dialOrFail(*line)
 	if !ok {
-		return execapp.NaisenFailure
+		return int(execapp.NaisenFailure)
 	}
 	defer c.Close()
 	if !noStdin && !consoleinfra.IsTerminal(os.Stdin) {
 		r.Stdin = os.Stdin
 	}
-	r.Command, r.Cancel = execapp.JoinArgs(fs.Args()), interrupts()
+	r.Command, r.Cancel = execapp.JoinArgs(fs.Args()), interrupts(int(execapp.ForcedExit))
 	code, err := r.Do(transportinfra.NewRequest(c))
 	if err != nil {
 		errorf("%v", err)
-		if code == 0 {
-			code = execapp.NaisenFailure
-		}
 	}
-	return code
+	return int(code)
 }
 
 func cmdSend(args []string) int { return xferCmd("send", args) }
@@ -111,11 +106,11 @@ func xferCmd(name string, args []string) int {
 	}
 	c, ok := dialOrFail(*line)
 	if !ok {
-		return execapp.NaisenFailure
+		return consoleapp.NoPhone
 	}
 	defer c.Close()
 	client := &transferapp.Client{Files: transferinfra.Disk{}}
-	err := consoleapp.Transfer(client, transportinfra.NewRequest(c), name, fs.Arg(0), fs.Arg(1), force, interrupts(), os.Stderr)
+	err := consoleapp.Transfer(client, transportinfra.NewRequest(c), name, fs.Arg(0), fs.Arg(1), force, interrupts(consoleapp.ForcedExit), os.Stderr)
 	if err != nil {
 		errorf("%v", err)
 		return 1
@@ -139,7 +134,7 @@ func cmdLs(args []string) int {
 	}
 	c, ok := dialOrFail(*line)
 	if !ok {
-		return execapp.NaisenFailure
+		return consoleapp.NoPhone
 	}
 	defer c.Close()
 	if err := ui.ShowRemote(transportinfra.NewRequest(c), fs.Arg(0), asJSON, os.Stdout, os.Stderr); err != nil {
@@ -185,7 +180,7 @@ func cmdHangup(args []string) int {
 	}
 	c, ok := dialOrFail(*line)
 	if !ok {
-		return execapp.NaisenFailure
+		return consoleapp.NoPhone
 	}
 	defer c.Close()
 	if err := consoleinfra.Hangup(c); err != nil {

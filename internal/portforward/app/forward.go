@@ -12,6 +12,38 @@ type Forward struct {
 	Target string // 受ける側から見た宛先（ホスト:ポート）
 }
 
+// Door は、頼む側の待ち受け。
+type Door interface{ Accept() (Conn, error) }
+
+// Conn は、頼む側で受け付けた接続。
+type Conn interface {
+	io.ReadWriteCloser
+	From() string // 接続元のアドレス
+}
+
+// Serve は、door に来た接続ごとに connect で新しい流れを始めて中継する。中継できない接続は、その接続だけを閉じて待ち受けを続ける。
+// 受け付けられなくなると戻る。
+func (w Forward) Serve(door Door, connect func() (*transport.Stream, io.Closer, error), report func(format string, a ...any)) error {
+	for {
+		conn, err := door.Accept()
+		if err != nil {
+			return err
+		}
+		go func() {
+			defer conn.Close()
+			st, c, err := connect()
+			if err != nil {
+				report("%v", err)
+				return
+			}
+			defer c.Close()
+			if err := w.Do(st, conn); err != nil {
+				report("%s からの接続: %v", conn.From(), err)
+			}
+		}()
+	}
+}
+
 // Do は conn（この側で受け付けた TCP の接続）を、流れ st で中継する。
 // 両方向が終わる（または相手側でつなげない・切れる）と戻る。conn は呼び出し側が閉じる。
 func (w Forward) Do(st *transport.Stream, conn io.ReadWriter) error {

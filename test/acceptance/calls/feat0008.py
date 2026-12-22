@@ -173,7 +173,7 @@ def ac_0008_14():
     for line, caller, word in phones:
         caller.type(word + '\n')
         eq(f'{word} の後の終了コード', caller.exit_code(), 0)
-        has(f'{word} の後の発信側の画面', caller.screen, '電話を切りました')
+        has(f'{word} の後の発信側の画面', caller.screen, 'naisen: 電話を切りました')
         has(f'{word} の後の着信側の画面', line.wait('相手が電話を切りました'), '相手が電話を切りました')
 
 
@@ -304,4 +304,4 @@ def ac_0008_25():
     eq('naisen status x の終了コード', naisen('status', 'x').code, 0)
     eq('naisen hangup x y の終了コード', naisen('hangup', 'x', 'y').code, 0)
     eq('発信側の終了コード', caller.exit_code(), 0)
-    has('着信側の画面', line.wait('電話を切りました'), '電話を切りました')
+    has('着信側の画面', line.wait('電話を切りました'), 'naisen: 電話を切りました')

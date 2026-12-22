@@ -9,10 +9,10 @@ import (
 )
 
 // NaisenFailure は、相手側の結果を得られなかったときの結果の数。
-const NaisenFailure = int(domain.NaisenFailure)
+const NaisenFailure = domain.NaisenFailure
 
 // ForcedExit は、2回目の Ctrl-C で待たずに終わるときの結果の数。
-const ForcedExit = int(domain.Canceled)
+const ForcedExit = domain.Canceled
 
 // Request は、相手側に頼むコマンドの実行。
 type Request struct {
@@ -26,8 +26,8 @@ type Request struct {
 // JoinArgs は単発コマンドの引数を、相手側に頼む1行のコマンドラインにする。
 func JoinArgs(args []string) string { return string(domain.JoinArgs(args)) }
 
-// Do は相手側でコマンドを実行し、結果の数を返す。
-func (r *Request) Do(st *transport.Stream) (int, error) {
+// Do は相手側でコマンドを実行し、結果の数を返す。誤りがあるのに数が 0 なら NaisenFailure にする。
+func (r *Request) Do(st *transport.Stream) (domain.ExitStatus, error) {
 	if err := st.Open(Op, r.Command, r.Dir, "", false); err != nil {
 		return NaisenFailure, err
 	}
@@ -53,10 +53,14 @@ func (r *Request) Do(st *transport.Stream) (int, error) {
 		case transport.KindStderr:
 			_, _ = r.Stderr.Write(f.Data)
 		case transport.KindResult:
-			if f.Err != "" {
-				return f.Code, errors.New(f.Err)
+			status := domain.ExitStatus(f.Code)
+			if f.Err == "" {
+				return status, nil
 			}
-			return f.Code, nil
+			if status == domain.Success {
+				status = NaisenFailure
+			}
+			return status, errors.New(f.Err)
 		}
 	}
 }

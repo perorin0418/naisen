@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/perorin0418/naisen/internal/portforward/app"
 	"github.com/perorin0418/naisen/internal/portforward/domain"
 )
 
@@ -38,6 +39,32 @@ func Dial(target string) (io.ReadWriteCloser, error) {
 }
 
 // Listen は、頼む側の待ち受けを始める。
-func Listen(spec domain.ForwardSpec) (net.Listener, error) {
-	return net.Listen("tcp", net.JoinHostPort(spec.Bind, strconv.Itoa(spec.Port)))
+func Listen(spec domain.ForwardSpec) (*Door, error) {
+	ln, err := net.Listen("tcp", net.JoinHostPort(spec.Bind, strconv.Itoa(spec.Port)))
+	if err != nil {
+		return nil, err
+	}
+	return &Door{ln.(*net.TCPListener)}, nil
 }
+
+// Door は、頼む側の待ち受けのポート。
+type Door struct{ ln *net.TCPListener }
+
+type accepted struct{ *net.TCPConn }
+
+func (c accepted) From() string { return c.RemoteAddr().String() }
+
+// Accept は接続を1つ受け付ける。
+func (d *Door) Accept() (app.Conn, error) {
+	c, err := d.ln.AcceptTCP()
+	if err != nil {
+		return nil, err
+	}
+	return accepted{c}, nil
+}
+
+// Addr は待ち受けているアドレス。
+func (d *Door) Addr() string { return d.ln.Addr().String() }
+
+// Close は待ち受けをやめる。
+func (d *Door) Close() { d.ln.Close() }

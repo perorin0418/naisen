@@ -105,14 +105,18 @@ def ac_0006_03():
     with Pair() as p:
         forward = Forward(p.a, '0', f'127.0.0.1:{server.port}')
         stalled = forward.connect()
+        sent, ended = [], []
 
         def push():
             try:
-                stalled.sendall(DATA)
-            except OSError:
-                pass  # 送り切れずに待っている間に、下で閉じる
+                while True:  # 返ってくるものを読まないので、いつか詰まる
+                    stalled.sendall(DATA)
+                    sent.append(1)
+            except OSError as e:
+                ended.append(repr(e))  # 詰まっている間に、下で閉じる
         threading.Thread(target=push, daemon=True).start()
         time.sleep(1.5)
+        before = len(sent)
         data = DATA[:1 << 20]
         start = time.time()
         answer = exchange(forward.connect(), data)
@@ -120,6 +124,8 @@ def ac_0006_03():
         show('もう 1 つの接続で返ったもの', answer)
         eq('送ったものと同じ', answer == data, True)
         ok('秒数', seconds, seconds < 10)
+        eq('読まない接続が（詰まったまま, 切れていない）', (len(sent) == before, ended), (True, []))
+        eq('サーバーが受けた接続の数', server.accepted, 2)
         stalled.close()
 
 
@@ -128,7 +134,7 @@ def ac_0006_04():
     with Pair() as p:
         forward = Forward(p.a, '0', str(server.port))
         eq('返ったもの', exchange(forward.connect(), b'hi'), b'hi')
-        has('受ける側の画面', p.b.screen, '← 相手が TCP を転送: ')
+        has('受ける側の画面', p.b.screen, f'← 相手が TCP を転送: localhost:{server.port}')
 
 
 def ac_0006_05():
@@ -180,7 +186,7 @@ def ac_0006_10():
         forward = Forward(p.a, '0', f'127.0.0.1:{port}')
         eq('接続が閉じた', closed(forward.connect()), True)
         wait(lambda: 'からの接続: ' in forward.screen, 5, lambda: forward.screen)
-        has('標準エラー出力', forward.screen, 'からの接続: ')
+        has('標準エラー出力', forward.screen, 'からの接続: つなげません: ')
         has('受ける側の画面', p.b.screen, '← つなげませんでした')
         Server(port=port)
         eq('サーバーを動かした後の接続で返ったもの', exchange(forward.connect(), b'hi'), b'hi')
@@ -208,6 +214,13 @@ def ac_0006_12():
         eq('サーバーが受けた接続の数', server.accepted, 1)
         p.connect()
         eq('もう一度始めた後の接続で返ったもの', exchange(forward.connect(), b'2'), b'2')
+        # 待ち受けた側は、通話が終わっても電話が残る（電話はあるが通話が無い）
+        forward = Forward(p.b, '0', f'127.0.0.1:{server.port}')
+        p.a.naisen('hangup')
+        wait(lambda: '通話中' not in p.b.naisen('status').out)
+        eq('待ち受けた側で、通話が無い間の接続が閉じた', closed(forward.connect()), True)
+        wait(lambda: 'からの接続: ' in forward.screen, 5, lambda: forward.screen)
+        has('待ち受けた側の標準エラー出力', forward.screen, 'からの接続: 通話中ではありません')
 
 
 def ac_0006_13():

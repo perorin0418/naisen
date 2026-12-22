@@ -73,7 +73,7 @@ class Source:
 
 
 def release(version, corrupt=False, bad_sum=False):
-    """版 version を最新版とする取得元のファイル。中身か checksums.txt の行を壊すこともできる"""
+    """版 version を最新版とする取得元のファイル。checksums.txt の SHA-256 を、合わないものか読めないものにもできる"""
     name = f'naisen_{version}_linux_{ARCH}.tar.gz'
     archive = io.BytesIO()
     with tarfile.open(fileobj=archive, mode='w:gz', compresslevel=1) as t:
@@ -83,8 +83,10 @@ def release(version, corrupt=False, bad_sum=False):
     if bad_sum:
         digest = 'zz' + digest[2:]
     if corrupt:
-        data = data[:-20] + b'x' * 20
+        digest = sha256(data + b'x')  # 書庫は開ける。合わないのは SHA-256 だけ
     checksums = f'{digest}  {name}\n'.encode()
+    if bad_sum:
+        checksums += f'{sha256(data)}  {name}\n'.encode()  # 読めない行を飛ばすと、この行で更新できてしまう
     return {
         '/latest/download/checksums.txt': checksums,
         f'/download/v{version}/checksums.txt': checksums,
@@ -140,7 +142,8 @@ def ac_0010_02():
 
 def ac_0010_03():
     r = Install('1.2.3', Source({})).update('--check')
-    show('標準エラー出力', r.stderr)
+    has('標準エラー出力', r.stderr, '最新版のリリースを取れません')
+    eq('標準出力', r.stdout, '')
     eq('終了コード', r.code, 1)
 
 
@@ -170,10 +173,11 @@ def ac_0010_05():
 
 
 def ac_0010_06():
-    for name, broken in (('中身が合わない', {'corrupt': True}), ('SHA-256 が読めない', {'bad_sum': True})):
+    for name, broken, why in (('中身が合わない', {'corrupt': True}, 'SHA-256 が checksums.txt と合いません'),
+                              ('SHA-256 が読めない', {'bad_sum': True}, 'の行が読めません')):
         install = Install('1.2.3', Source(release('1.2.4', **broken)))
         r = install.update()
-        show(f'標準エラー出力（{name}）', r.stderr)
+        has(f'標準エラー出力（{name}）', r.stderr, why)
         eq(f'終了コード（{name}）', r.code, 1)
         eq(f'実行ファイルが変わらない（{name}）', install.unchanged(), True)
         eq(f'bin の中身（{name}）', os.listdir(install.bin), ['naisen'])

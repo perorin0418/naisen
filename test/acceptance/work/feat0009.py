@@ -196,7 +196,7 @@ def ac_0009_12():
     with Pair() as p:
         gui = Gui(p.a)
         r = gui.upload([])
-        show('状態', r.status)
+        eq('状態', r.status, 502)
         has('応答', r.body.decode(), '空のフォルダーは送れません')
         show('本文の無い要求への応答', gui.post('/api/upload', dir='.').body.decode())
 
