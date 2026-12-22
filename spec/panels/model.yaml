@@ -4,33 +4,33 @@ story: STORY-0001
 delegation: "2026-12-21T15:40:49Z"
 round: 1
 result: approved
-at: "2026-12-22T01:44:53Z"
+at: "2026-12-22T02:41:44Z"
 tool_version: 0.9.5
 files:
     - path: spec/contexts/console/model.yaml
-      blob: adee36d80183abfc27471a8dacc48bd990f3ad6b
+      blob: bc5846cbde692625885ee898c6919298bbfefe38
     - path: spec/contexts/file-transfer/model.yaml
-      blob: e085ced64e5581e6c51dff571d23cb61361bab93
+      blob: f906aeb6adec1050959406fdf6e4d0397df5971e
     - path: spec/contexts/line/model.yaml
-      blob: 78550ea2eda91ffd53f7160dba4271dc57ad099f
+      blob: 12aad387f496b7d6a3fdf18142c56e17e07ae3f8
     - path: spec/contexts/permission/model.yaml
-      blob: 3f72d165b49e626892df862072445cfd741495f1
+      blob: 14501eaf1550707c398619a554a1abaa90dbb3b9
     - path: spec/contexts/port-forward/model.yaml
       blob: 0e63024b6534ec85895a098bc1843fae746b83a0
     - path: spec/contexts/remote-exec/model.yaml
-      blob: d9758fa858ef8c757f40fab365b33fb6e8e10c41
+      blob: 8c42363d3f81ee3b5b84dd466749e5d835c875c1
     - path: spec/contexts/self-update/model.yaml
-      blob: 3a1fecf328264f05900d8bffb892b75eb84bddad
+      blob: ae5c9650ecb5e286bc02eb2d4668aba0b7db0f7c
     - path: spec/contexts/transport/model.yaml
-      blob: 0f6fca9499bad163ce6611c987adb50262219427
+      blob: 1193881e8a061849c666a78a7c8a1c69b2f1b70b
     - path: spec/field.yaml
       blob: 078c3f8bbc4c02060125b39e0cb589c7603b8f83
     - path: spec/flows/FLOW-0001-EXIT-STATUS.yaml
-      blob: b3609816c2e2aeb59c61dc125a18bf858d8e2b03
+      blob: 15db938c7b5e040af4b25f98f29d2693b2a3fe9f
     - path: spec/flows/FLOW-0002-GRANT.yaml
       blob: 8f2f674ed8c4cdd27713a56437fa9a8d3cd6771f
     - path: spec/flows/FLOW-0003-OUTPUT-TEXT.yaml
-      blob: 818887c90c632d530a135ac38ba8831fcfff2a7e
+      blob: 9ea11c0d6b9ce4077ca4b1de47af4eae09d09ae8
     - path: spec/flows/FLOW-0004-LISTING-TIME.yaml
       blob: 2f04574998308e45964dfcc61fd90089397d5326
     - path: spec/flows/FLOW-0005-CONFIRM-CODE.yaml
@@ -40,57 +40,47 @@ files:
     - path: spec/strategic/context-map.yaml
       blob: ab1ab19b6b0a4ab8e522f63859adb671f70ac601
     - path: spec/strategic/glossary.yaml
-      blob: 6b69f2a1f1dcf0381633852d1b51746a236fb4b6
+      blob: 3765042bd56840f50ce496a59d14ef1afb056eff
 votes:
     - panelist: advocate-1
       stance: advocate
       vote: approve
-      reason: STORY-0001 の最後の 2 つの答え（設計書をコードと完全に一致させ、ふるまいを変えずに 8 区分へ並べ替える）に照らし、8 つの model.yaml を対応する Go のコードと読み合わせた。終了コード・許可の判定・着信の確かめ・置き先の守り・枠の形に、止めるほどの食い違いは見つからなかった。各決まりの置き場所と、版 3 の枠の形（INV-0608）まで決まっていて、並べ替えの基準に使える。
+      reason: 「コードと完全に一致させる」に照らし、差分は動かして見つけた誤りの訂正で、要所をコードと照らして食い違いは見つからなかった。照らしたのは、gui の 403・502・500、tar の名前の整え方と種類の無視、UDP の返事のまとめ方、checksums.txt の読めない行、JSON でないヘッダー、hangup の終了コードの揺れ。コードの気になる点を直さずに spec/detail/model.md へ書き出したのも、人の答えどおり。
       concerns:
-          - 小さな書き漏れ（止める理由にはしない）：spec/contexts/line/model.yaml の POL-0104 は、UDP の返事の重複を「ユーザー・ホスト・番号・作業ディレクトリが同じもの」で除くとだけ書いている。コードはその前に、送り元の IP と番号が同じ返事を 1 つにまとめ、番号が 0 の返事を捨てる（internal/session/discover.go:105・112〜118）。機能仕様で書き足すとよい。
-          - 小さな書き漏れ：spec/contexts/console/model.yaml の POL-0704 には、gui の API が失敗したときに 502 と JSON の error を返すこと（cmd/naisen/gui.go:214〜217）と、ダウンロードの失敗が 500 か 502 になること（同 434〜454）が無い。gui の受入基準に入れるとよい。
-          - 3 回目の突き合わせの直しは再レビューしていないと材料にある。私の確認も、コードを読んだだけで動かしていない。Windows と macOS は特に、並べ替えの前に今のふるまいを固定するテストが要る。
-          - 照合が未観測の範囲（console の ExitStatus・Grant・OutputText・Listing・CallInfo）は、spec/detail/model.md の約束どおり、機能仕様の受入基準で必ず埋めること。
-          - 直したほうがよいかもしれない点（出力をゆっくり読むと 255、項目の多い一覧で通話が切れる、など）は model.md に正直に書いてある。今回の目的から、反対の理由にしない。
+          - 最後のレビューの指摘を直した後の文は、再レビューされていない。並べ替えの前に、変えた不変条件だけでもコードと読み合わせるとよい。
+          - INV-0305 は 1 つの文に条件が多い。並べ替えのときは AC-0004-11〜15 と合わせて読むこと。
+          - Windows と macOS の決まりは、コードの読みだけによる。
+          - field.yaml の「コンテナの中なら 0.0.0.0」に --auto の条件が無い。理由付きで見送られ、正しい決まりは POL-0101 にあるので、次に視野を変えるときに直せばよい。
+          - 'コードの改善の候補（今回は直さない）: 裏で動く子を残すと成功でも 255、hangup が 1 になることがある、大きな一覧で通話が切れる。'
     - panelist: advocate-2
       stance: advocate
       vote: approve
-      reason: STORY-0001 の最後の 2 つの答え（設計書をコードと完全に一致させる・ふるまいを変えずに 8 つの区分に並べ替える）に照らし、8 つの model.yaml を Go のコードと読み比べた。並べ替えの基準として誤らせる食い違いは見つからなかった。前回の反対理由だった「かける先のホスト」（INV-0109）も cmd/naisen/call.go:40-51・298-318 と一致し、通信の形（INV-0608）、終了コード（POL-0708・INV-0301）、OS との境目（laws.yaml）も決まっているので、次の工程へ進める。
+      reason: 差分は、受入基準を動かして見つかった誤りをコードに合わせて直したもので、照らした範囲では今のコードと一致した（tar の名前の整え方、gui の合言葉と 502・500、電話帳のまとめ方、読めない SHA-256 の行、読めない枠、hangup の終了コードの揺れ）。隔離を保つ決まり（置き先の外に書かない・受ける側が決める）はそのまま残り、ふるまいを変えない並べ替えの基準に使える。
       concerns:
-          - 確かめた範囲：コードを読んだだけで、何も動かしていない。scripts/build-release.sh（INV-0801 の作る側）、cmd/naisen/gui.html（空のフォルダーを省くところなど）、detach_*.go、テストは読んでいない。
-          - 3 回目の突き合わせの直しは再レビューされておらず、Windows・macOS は動かしていない。機能仕様の受入基準とテストで押さえること。特に FLOW-0002 の画面ごとの組み合わせ、INV-0305、INV-0304。
-          - 細部の書き漏れ（反対の理由にはしない）：status の答えの peer・status は空なら省かれる（internal/proto/frame.go:104-105）が、INV-0608 の status の行には書かれていない。hello と一覧には省く項目が書いてあるので、機能仕様で補うとよい。
-          - 細部の書き漏れ（同じ）：UDP の返事は、まず「送り元の IP と番号」で重複を除く（internal/session/discover.go:112-118）。POL-0104 は、その後のユーザー・ホスト・番号・作業ディレクトリでの除き方だけを書いている。
-          - 成功したコマンドが 255 になる、項目の多い一覧で通話ごと切れる、--allow の空の値ですべて許す、などの気になるふるまいは、spec/detail/model.md に「この作業では直さない」と書かれている。今回の目的に合う扱い。
+          - Windows で持ち越しを書き出している間の取り消しは、道筋を分けずにまとめて書いてある。未確認の環境なので、言い切らない判断は妥当。
+          - spec/field.yaml:38 の「コンテナの中なら 0.0.0.0」に --auto の条件が無い。POL-0101 は正しいので止めないが、次に視野を変えるときに直す。
+          - hangup が、電話は切れたのに 1 を返しうる。コードを直す候補だが、今回の範囲の外。
     - panelist: neutral-1
       stance: neutral
       vote: approve
-      reason: 人の答え「設計書を作り、コードと完全に一致させる。改善も仕様変更もしない」に照らし、8 つの model と laws をコードと読み比べた。見つけた違いは gui の名前の扱い 1 件だけで、ふるまいの大筋には影響しない。確かめた相手とだけ run・send・get などをやり取りする決まり（確認コード、受ける側での許可の判断、終了コード、置き先の外に書かない）はコードどおりに書かれている。どの区分に何を置くかも決まっているので、並べ替えの基準に使える。
+      reason: 差分は、動かして見つかった誤りと書き漏れをコードに合わせたもので、読み合わせた範囲（INV-0305・0403・0404・0406・0601・0607・0801、POL-0104・0302・0704・0708）に食い違いは見つからなかった。ふるまいを変える決定は増えておらず、並べ替えで守る値と判断の置き場所も決まっているので、次の工程が迷わず進める。
       concerns:
-          - 文とコードの小さな違い：POL-0403（spec/contexts/file-transfer/model.yaml:90）は「名前に ..・絶対パス・コロンがあれば拒み」と書く。コード（cmd/naisen/gui.go:305-306）は path.Clean で整えた後に判定するので、`a/../b` は `b` として受け入れる。拒むのは、整えた後も外に出る名前・絶対パス・コロンを含む名前（と、整えると「.」になる名前）。通常のドロップではまず起きず、外にも書かないので反対の理由にはしない。機能仕様で受入基準にする前に「整えた後に」と直すのがよい。
-          - 3 回目の突き合わせの後の直しは、AI レビューをやり直していない。私が読んだ範囲では、上の 1 件のほかに違いは見つからなかった。ただし、コードと文を読んだだけで、テストも実行もしていない。
-          - Windows と macOS のふるまい（コードページの変換、取り消しで孫のプロセスが残ること、.old への退避、ブラウザーの起動）は動かして確かめられていない。実装と検証で、未確認の範囲として記録に残すこと。
-          - 未観測 37 件のうち、console・line 側の照合（FLOW-0001〜0005、TR-0001）は機能仕様の受入基準のテストで補う約束になっている（spec/detail/model.md）。次の工程で落とさないこと。
-          - コードを直したほうがよさそうな点（--allow の空の値ですべて許す、確認コードの 0000、出力の読み取りが遅いと 255、大きな一覧で通話ごと切れる）は model.md に一覧がある。今回の目的では、そのまま書くのが正しい。
+          - INV-0305 は 1 つの文に多くの条件が入り、読み違えやすい。並べ替えでは AC-0004-11〜15 と組で確かめること
+          - レビューで残した 3 件（モデルの中だけの名前、視野の説明の --auto の条件、Windows の取り消しの道筋）は、理由が妥当で、進めるのを止めるものではない
+          - 最後の指摘を直した後の文は再レビューされていない。上に挙げた差分の箇所は、今回コードと読み合わせた
     - panelist: skeptic-1
       stance: skeptic
       vote: approve
-      reason: STORY-0001 の最後の 2 つの答え（設計書をコードと完全に一致させる・ふるまいは変えない）に照らしました。line・permission・console・self-update の決まりを cmd/naisen・internal/session・internal/proto・scripts/build-release.sh と読み合わせ、ふるまいが違う決まりは見つかりませんでした。1 回目の反対の理由だった「かける先のホスト」（INV-0109）も、call.go:40-51・299-318 と一致しています。コードを並べ替える基準に使えます。
+      reason: line・permission・console の決まりを listen.go・call.go・handshake.go・discover.go・policy.go・control.go・oneshot.go・repl.go・gui.go と突き合わせ、止めるほどの食い違いはありませんでした。「確かめた相手とだけ」を支える着信の確かめ・版・限りの判定が、コードのとおりに書かれています。
       concerns:
-          - POL-0712 の「先に改行を出す。ほかには付けない」は、改行もほかには出さないと読めてしまう。コードでは、着信の確かめの画面の先頭（listen.go:206 の "\n着信:"）と、list のかけ方の例の前（call.go:190 の "\nかけるには"）にも改行がある。「復帰文字（CR）は、ほかには付けない」と書けば誤解が無い。機能仕様で受入基準にするときに直すとよい。
-          - POL-0704 に、合言葉の受け取り方の違いが書かれていない。API はヘッダー X-Naisen-Token か URL の t（gui.go:202-205）、ダウンロードは URL の t だけ（gui.go:428）。並べ替えで落とさないよう、機能仕様で書く。
-          - INV-0801 に、checksums.txt の該当する行の SHA-256 が読めないとき、その行を飛ばさず誤りで終わること（selfupdate.go:180-183）が書かれていない。機能仕様で足すとよい。
-          - 自分が確かめた方法は、コードを読むことだけ（何も動かしていない）。材料の案内のとおり、3 回目の突き合わせの直しは再レビューされておらず、Windows・macOS も動かしていない。並べ替えの前に、今のコードのふるまいをテストで固定してから進めること。
-          - remote-exec・file-transfer・port-forward・transport は担当外で、関係する所を読んだだけ。exec_unix.go・exec_windows.go・encode*.go・xfer.go・credit.go は読んでいない。
+          - 書かれていない細かいふるまいが 2 つあります。どちらも並べ替えで変えないよう、コードの読み合わせの対象に入れてください。 番号を省いた naisen call は、電話帳を引いている間の Ctrl-C がすぐには効かず、発信の段階か終了まで持ち越される（call.go）。 着信の確かめの間に発信側から 1 バイトでも届くと、「相手が切りました」として扱う（handshake.go の Answer）。
+          - POL-0104 の「--local か引数のホストが無ければ」は、「どちらも無ければ」の意味です。REQ-0002-03 には正しく書いてあるので、止める理由にはしません。
     - panelist: skeptic-2
       stance: skeptic
       vote: approve
-      reason: remote-exec・file-transfer・port-forward・transport の決まりを、internal/session・internal/proto・internal/xfer・cmd/naisen のコードと 1 件ずつ読み合わせた。並べ替えの基準を誤らせる食い違いは見つからなかった。STORY-0001 の最後の 2 つの答え（コードと完全に一致させる・ふるまいを変えずに 8 つの区分に並べ替える）に応えていて、残りは下の細部だけで、次の工程を止めない。
+      reason: 重点の 5 区分（remote-exec・file-transfer・port-forward・transport・self-update）の不変条件と方針をコードと読み合わせ、ふるまいを取り違える食い違いは無かった。人の答え「コードと完全に一致させる」に応え、並べ替えの基準に使える。
       concerns:
-          - INV-0607：通話が終わった直後（電話から通話が外れる前）に来た単発コマンドには、終わった理由ではなく「通話は終わっています」が返る（internal/session/session.go:162-163, 247-250）。相手に送れないときの「相手に送れません：…」（同 254-255）も含め、この 2 つの文が設計書に無い。
-          - INV-0601：接続を閉じるのは「超える枠を読んだら」とだけある。コードでは、ヘッダーが JSON として読めないときも読み込みの誤りになり、通話が切れる（internal/proto/frame.go:201-203、session.go:101-104）。
-          - INV-0403・POL-0403：「名前に .. があれば拒む」と読めるが、コードは path.Clean で整えた後に調べる。a/../b は b として通る（internal/xfer/xfer.go:158-161、cmd/naisen/gui.go:305-308）。外に出ない守りは変わらない。「整えた後の名前で」と足すと正確になる。
-          - INV-0404：受け取った tar にファイル・ディレクトリ・リンク以外の種類があれば、誤りにせず無視する（xfer.go:221-223）。設計書には送る側の決まりしか無い。
-          - INV-0406：最後の名前が「:\」で終わるものも送らない（xfer.go:49）。Windows 以外で名前に \ を含むときだけ効く。
-          - INV-0608：status の答えは、peer と status が空なら省く（frame.go:104-105）。一覧の link のようには書かれていない。forward と hangup の成功の結果が空であることも書かれていない（internal/session/exec.go:328、session.go:240）。
-          - 確かめた範囲：コードを読んだだけで、テストも naisen も動かしていない。Windows・macOS のふるまいと、os.Root がリンクをたどる細かい動き（INV-0403 の括弧書き）は、実物で確かめていない。並べ替えの前に、今のコードに対する受入基準のテストを用意し、並べ替えの前後で同じ結果になることを確かめてほしい。
+          - gui の /api/put と /api/upload は、dir が空だと「送り先がありません」の誤りにする（gui.go:269-271・387-389）。POL-0403・POL-0704 に無い。
+          - UTF-8 でないファイル名やコマンドラインは、枠のヘッダーが JSON なので、一覧や依頼で置き換え文字になる（frame.go の json.Marshal）。INV-0408・INV-0608 に無い。
+          - 自分の側が使う番号（奇数・偶数）で届いた open は、黙って捨てる（session.go:111-113）。INV-0604 は「終わった流れの番号の枠は捨てる」だけ。
+          - gui のフォルダーのダウンロードは、zip を作る途中で失敗しても 200 のまま終わる（gui.go:462-498）。POL-0704 の「用意できなければ 500」は、zip を書き始める前だけに当たる。
