@@ -15,7 +15,7 @@ aggregates:
     invariants:
       - id: INV-0201-DEFAULT-ALLOW-ALL
         statement: --allow も --allow-cmd も無ければ、すべての依頼を許す。--allow の値全体が空（空白だけを含む）なら、--allow を付けていないのと同じに扱う。--allow はカンマで区切り、名前の大文字小文字と前後の空白は区別しない。書ける名前は run・send・get・ls・forward と none。none は何も許さず、ほかの名前と一緒に書けない。知らない名前と、カンマで区切った中の空の名前（run,,get など）は起動の誤り（2）
-        rationale: ADR-0004 から（人の答え：今どおりすべて許す）。値全体が空のときも許すのは、人の答え（STORY-0001 の問い、stage: model：今どおり、すべて許す）。書き方は今の版のふるまいを残す
+        rationale: ADR-0004 から（人の答え：今どおりすべて許す）。値全体が空のときも許すのは、人の答え（STORY-0001 の問い。工程は model。今どおり、すべて許す）。書き方は今の版のふるまいを残す
       - id: INV-0202-LS-WITH-SEND-GET
         statement: 一覧（ls）は、ls・send・get のどれかを許していれば見せる
         rationale: 今の版のふるまいを残す。gui で一覧を見ながら送る・受け取るため
