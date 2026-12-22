@@ -38,7 +38,7 @@ naisen run --line 2 -n hostname           # 番号 2 の電話の相手で実行
   Claude Code の Bash では標準入力が端末でないことがあるので、渡すものが無いときは `-n` を付けて、入力待ちで止まらないようにする。
 - 相手側では `sh -c`（Windows は `cmd /C`。`NAISEN_SHELL` で変えられる）で実行する。ホストが Windows なら、`cmd` の書き方になる。
   相手側の OS が分からなければ `naisen run -n -- ver` を試す（Windows なら版が出る。そうでなければ `uname -a`）。
-- 標準出力と標準エラー出力は分けて返り、終了コードもそのまま返る。
+- 標準出力と標準エラー出力は分けて返り、終了コードもそのまま返る（シグナルで終わったコマンドは 143、naisen の失敗は 255）。
 - 端末を必要とするコマンド（vim、対話シェル、ページャーなど）は使えない。git なら `--no-pager` を付ける。
 - 相手側の相対パスとコマンドの作業ディレクトリは、**相手が naisen を起動したディレクトリ**が基準（`~` は相手のホーム）。
 - 置き先が既存のディレクトリならその中に元の名前で置き、そうでなければその名前で置く（`cp` と同じ）。
@@ -82,8 +82,8 @@ naisen forward 15432 5432 > /tmp/naisen-forward.log 2>&1 &   # こちらの 127.
 4. `naisen status` で通話中になったことを確かめてから、単発コマンドを使う。
 5. 終わったら `naisen hangup` で切る（自分で始めた通話だけ。利用者が始めた通話は勝手に切らない）。
 
-- ホストが見つからないときは、`NAISEN_HOST`、なければ `host.containers.internal`（podman）、`host.docker.internal`（docker）、
-  `127.0.0.1` の順に探す。`naisen list --local` で、待っている内線の一覧（電話帳）を見られる。
+- かける先のホストは、`NAISEN_HOST`、なければ、コンテナの中では `host.containers.internal`（podman）、`host.docker.internal`（docker）、
+  `127.0.0.1` の順に探し、ホストでは `127.0.0.1` だけを見る。`naisen list --local` で、待っている内線の一覧（電話帳）を見られる。
 - 待っている内線が複数あると、一覧を出して止まる。どれにかけるかは利用者に聞く。
 
 ### ホストから、koya の中にかける
