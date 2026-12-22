@@ -23,6 +23,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          # 受入基準のテストが、並べ替える前のコミット（7c1cc4a）もビルドして比べる
+          fetch-depth: 0
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
@@ -32,7 +35,11 @@ jobs:
       - run: go vet ./...
       - name: go vet（Windows 向け）
         run: GOOS=windows go vet ./...
-      - run: go test -race ./...
+      - name: 名前空間を使えるようにする（受入基準のテストが unshare で使う）
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # 受入基準のテストは、ほかの版と全 OS・CPU 用のビルドもするので、時間の上限を既定の 10 分より延ばす
+      - run: go test -race -timeout 20m ./...
 
   build:
     runs-on: ubuntu-latest

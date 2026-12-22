@@ -1,3 +1,5 @@
 /bin/
 /dist/
 *.swp
+/cover.out
+/vet.json
