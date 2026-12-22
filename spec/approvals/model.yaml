@@ -1,0 +1,43 @@
+format: sdh/signoff@1
+kind: approval
+bundle: model
+by: ai-panel
+at: "2026-12-22T01:44:53Z"
+tool_version: 0.9.5
+files:
+    - path: spec/contexts/console/model.yaml
+      blob: adee36d80183abfc27471a8dacc48bd990f3ad6b
+    - path: spec/contexts/file-transfer/model.yaml
+      blob: e085ced64e5581e6c51dff571d23cb61361bab93
+    - path: spec/contexts/line/model.yaml
+      blob: 78550ea2eda91ffd53f7160dba4271dc57ad099f
+    - path: spec/contexts/permission/model.yaml
+      blob: 3f72d165b49e626892df862072445cfd741495f1
+    - path: spec/contexts/port-forward/model.yaml
+      blob: 0e63024b6534ec85895a098bc1843fae746b83a0
+    - path: spec/contexts/remote-exec/model.yaml
+      blob: d9758fa858ef8c757f40fab365b33fb6e8e10c41
+    - path: spec/contexts/self-update/model.yaml
+      blob: 3a1fecf328264f05900d8bffb892b75eb84bddad
+    - path: spec/contexts/transport/model.yaml
+      blob: 0f6fca9499bad163ce6611c987adb50262219427
+    - path: spec/field.yaml
+      blob: 078c3f8bbc4c02060125b39e0cb589c7603b8f83
+    - path: spec/flows/FLOW-0001-EXIT-STATUS.yaml
+      blob: b3609816c2e2aeb59c61dc125a18bf858d8e2b03
+    - path: spec/flows/FLOW-0002-GRANT.yaml
+      blob: 8f2f674ed8c4cdd27713a56437fa9a8d3cd6771f
+    - path: spec/flows/FLOW-0003-OUTPUT-TEXT.yaml
+      blob: 818887c90c632d530a135ac38ba8831fcfff2a7e
+    - path: spec/flows/FLOW-0004-LISTING-TIME.yaml
+      blob: 2f04574998308e45964dfcc61fd90089397d5326
+    - path: spec/flows/FLOW-0005-CONFIRM-CODE.yaml
+      blob: 7c1af8a99a014b27e923063bfe3571112b612399
+    - path: spec/laws.yaml
+      blob: 02848945cf42a909b3260485b821af1bc9a076d5
+    - path: spec/strategic/context-map.yaml
+      blob: ab1ab19b6b0a4ab8e522f63859adb671f70ac601
+    - path: spec/strategic/glossary.yaml
+      blob: 6b69f2a1f1dcf0381633852d1b51746a236fb4b6
+round: 1
+epoch: 0
