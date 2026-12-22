@@ -45,12 +45,24 @@ func TestParsePolicy(t *testing.T) {
 	}{
 		{"run,delete", nil},      // 知らない名前
 		{"none,run", nil},        // none とほかの名前
+		{"none,none", nil},       // none を 2 回
 		{"get", []string{"git"}}, // --allow-cmd なのに run を許さない
 		{"", []string{" "}},      // 空のコマンド
 		{"", []string{"a|b"}},    // シェルの記号
 	} {
 		if _, err := Declare(c.allow, c.cmds, false); err == nil {
 			t.Errorf("%q %q がエラーにならない", c.allow, c.cmds)
+		}
+	}
+	for _, c := range []struct {
+		allow string
+		cmds  []string
+	}{
+		{"run,run", nil},     // 同じ名前を 2 回
+		{"", []string{"''"}}, // 空の語 1 つ
+	} {
+		if _, err := Declare(c.allow, c.cmds, false); err != nil {
+			t.Errorf("%q %q がエラーになる: %v", c.allow, c.cmds, err)
 		}
 	}
 	// 相手に知らせる形。ops の null（限らない）と [] （何も許さない）を区別して届ける

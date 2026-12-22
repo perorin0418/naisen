@@ -71,7 +71,7 @@ def ac_0001_03():
     for sock, where in (('s1', '同じソケットの置き場'), ('s2', '別のソケットの置き場')):
         r = naisen('--number', '40', '--auto', sock=sock)
         eq(f'終了コード（{where}）', r.code, 1)
-        show(f'標準エラー出力（{where}）', r.err)
+        has(f'標準エラー出力（{where}）', r.err, '番号 40（ポート 7690）で待ち受けられません: ')
 
 
 def ac_0001_04():

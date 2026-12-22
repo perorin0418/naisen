@@ -273,6 +273,8 @@ def ac_0007_09():
         wire.send({'t': 'window', 'id': 1, 'win': MIB})
         eq('result', wire.result(1), {'t': 'result', 'id': 1})
         eq('流量を返した後の合計', wire.received(), 2 * MIB)
+        largest = max(len(data) for header, data in wire.frames if header['t'] == 'stdout')
+        ok('流量を返した後も含めた、stdout の枠の最大のバイト数', largest, largest <= 32768)
 
 
 def ac_0007_10():

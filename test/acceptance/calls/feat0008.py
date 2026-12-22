@@ -109,7 +109,8 @@ def ac_0008_08():
     waiting = '番号 41（待ち受け、通話していない）\n'
     r = naisen('status')
     has('naisen status', r.out, '番号 40: 通話中', '相手: ', '相手の作業ディレクトリ: ' + path('cl'),
-        '自分の作業ディレクトリ: ' + path('w40'), '相手がこちらでできること: ', 'こちらが相手でできること: ', waiting)
+        '自分の作業ディレクトリ: ' + path('w40'), '相手がこちらでできること: 何でも（run・send・get・ls・forward）',
+        'こちらが相手でできること: 何でも（run・send・get・ls・forward）', waiting)
     eq('naisen status の終了コード', r.code, 0)
     for name, r in (('status --line 41', naisen('status', '--line', '41')),
                     ('NAISEN_LINE=41 の status', naisen('status', env={'NAISEN_LINE': '41'}))):

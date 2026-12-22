@@ -190,7 +190,7 @@ def ac_0010_07():
     os.chmod(install.bin, 0o555)
     try:
         r = install.update()
-        show('標準エラー出力', r.stderr)
+        has('標準エラー出力', r.stderr, '書き込める権限')
         eq('終了コード', r.code, 1)
         eq('実行ファイルが変わらない', install.unchanged(), True)
         eq('bin の中身', os.listdir(install.bin), ['naisen'])

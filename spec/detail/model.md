@@ -54,7 +54,7 @@ derives_from:
 
 ### 法則・北極星
 
-- 案件の法則は 5 つ（ドメイン層はプロセス・ネットワーク・os に触れない、application 層はプロセスとネットワークに触れない）。業務の決まりを外の部品なしでテストでき、OS との境目を infrastructure 層の 1 か所にするため。target は名前の完全一致で当てる想定（os を禁じても path/filepath は使える）。実装で sdh check の当たり方を確かめる。
+- 案件の法則は 5 つ（ドメイン層はプロセス・ネットワーク・os に触れない、application 層はプロセスとネットワークに触れない）。業務の決まりを外の部品なしでテストでき、OS との境目を infrastructure 層の 1 か所にするため。target は名前の完全一致で当てる想定（os を禁じても path/filepath は使える）。
 - 入口（cmd/naisen）は操作口の presentation で、各コンテキストの application・infrastructure を組み立てる。操作口はすべてのコンテキストの下流なので、組み込みの CONTEXT-BOUNDARY（下流から上流への依存だけを認める）に当たらない。LAYER-DIRECTION はドメイン層の依存だけを見るので、これにも当たらない。
 
 ### 環境変数の置き場所
@@ -78,7 +78,6 @@ derives_from:
 - 機能仕様で、各不変条件・方針を受入基準にする。特に、条件の組み合わせが多い FLOW-0002（どの画面に何を出すか）は、組み合わせごとに受入基準を分ける。
 - リリースのビルドスクリプトと self-update の名前の約束（INV-0801）、self-update --check の終了コード（INV-0804）を受入基準にする。
 - Claude Code のプラグイン（SKILL.md）と README のコマンドの一致は、実装と検証で確かめて記録する。
-- 視野の説明（field.yaml の視野外の 1 つ目）の「コンテナの中なら待ち受けの既定を 0.0.0.0 にする」は、--auto のときだけのこと（POL-0101・ADR-0002）。視野を次に変えるときに直す。
 
 ### 並べ替えで決めたこと（実装）
 
@@ -88,9 +87,10 @@ derives_from:
 - 制御ソケットの `status`・`hangup` は通信路に流さず、console の infrastructure 層で答える。相手側に送る依頼ではないため。
 - `naisen help` の文は、画面に出るふるまいなので、コードと食い違う箇所（ホストを探す順など）も変えていない。README とスキルの説明は、コードの動きに合わせて直した。
 - 目視のやり直し：最初の目視は、`scripts/build-release.sh`（当時の区分は self-update）が `cmd/naisen/main.go` に依存すると書き、CONTEXT-BOUNDARY の誤りが出た。呼び出し元が「外のコマンドの実行は依存ではない」という基準を渡して書き直させ、誤りはいったん消えたが、検証の domain-reviewer が、この直しは妥当でないと判断した（スクリプトは `-X main.version` で `main.go` の変数を名指ししていて、依存は本当にある）。区分を console に移し、基準を渡さずに別の担当が目視し直した。
-- 集約の状態のうち、Update・Transfer・OutgoingCall と Relay の一部は、手順の進みを記録するだけで、判断には使わない（手順の順番はコードの流れが決める）。Line の呼び出し中は、着信を待っているときにしか始まらない。待ち受けの Ctrl-C での終わり（close_line）は、プロセスが終わるので、コードでは状態を変えない。
+- 集約の状態のうち、Update・Transfer・OutgoingCall と Relay の一部は、手順の進みを記録するだけで、判断には使わない（手順の順番はコードの流れが決める）。Update の次の進み方は、版を比べた結果（Decision）が決める。StreamFlow の状態は、コードでは項目を持たず、流れの表にあるか無いかで表す。Line の呼び出し中は、着信を待っているときにしか始まらない。待ち受けの Ctrl-C での終わり（close_line）は、プロセスが終わるので、コードでは状態を変えない。
 - 出来事（CallPlaced・GrantDeclared・CommandFinished など）は、設計書の上の言葉で、同じ名前の型はコードに無い。手順の中の呼び出しと結果で伝える。
-- 値オブジェクトのうち RemotePath・TransferStats・OutputText・InputText は、コンテキストの境目では文字列・バイト列で受け渡し、型は上流の中だけで使う。gui のこちら側のパスも、解き方が同じなので RemotePath の手順で解く（INV-0401）。
+- 値オブジェクトのうち RemotePath・TransferStats・OutputText・InputText は、コンテキストの境目では文字列・バイト列で受け渡し、型は上流の中だけで使う。Grant は、操作口と入口では判断の口（Judge）に包んで渡し、CallInfo は、操作口では内線の関数の戻り値として使うだけ。REL-0001 の Stream は、内線では自分の口（Channel）を通して使い、流れの型には触れない。gui のこちら側のパスも、解き方が同じなので RemotePath の手順で解く（INV-0401）。
 - 転送の書き方（ポートと宛先）は port-forward の関数で読み、それぞれの誤りの文は操作口が出す。
-- パーミッションの値（INV-0405・POL-0403）は、ファイルを作る infrastructure 層に置いた。OS のパーミッションの決まりと切り離せないため。電話帳の問い合わせの期限（POL-0104）も、接続を作る infrastructure 層に置いた。
-- 並べ替えで残した違いは 1 つ。最初の枠の、使わない項目（id・win など）の型が違うとき、前は読めない枠として切ったが、今は無視する。naisen どうしでは起きない。
+- パーミッションの値（INV-0405・POL-0403）は、ファイルを作る infrastructure 層に置いた。OS のパーミッションの決まりと切り離せないため。電話帳の TCP の期限（1 秒・2 秒。POL-0104）も、接続を作る infrastructure 層に置いた（UDP の返事を待つ 800 ms は application 層）。
+- 並べ替えで残した違いは 1 つ。最初の枠の、使わない項目（id・win など）の型が違うとき、前は読めない枠として切ったが、今は無視する。通話が始まった後の枠に付いた hello の型が違うときも同じ。naisen どうしでは起きない。
+- 同じ名前で意味の違うもの：permission の `Grant`（相手にできること）と、transport の流量の空きを増やす関数 `Grant`。`Phone`・`OnCall` は、line の application 層（電話そのもの）と console の infrastructure 層（制御ソケットの側から見た電話）にある。区分が違うので、名前は変えていない。

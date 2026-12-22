@@ -198,7 +198,7 @@ def ac_0006_11():
         forward = Forward(p.a, '0', f'127.0.0.1:{server.port}')
         eq('接続が閉じた', closed(forward.connect()), True)
         time.sleep(0.3)
-        show('標準エラー出力', forward.screen)
+        has('標準エラー出力', forward.screen, 'からの接続: 相手は forward を許していません')
         eq('宛先のサーバーに来た接続の数', server.accepted, 0)
 
 

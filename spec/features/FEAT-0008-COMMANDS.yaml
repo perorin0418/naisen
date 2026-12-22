@@ -37,7 +37,7 @@ requirements:
       context: console
       elements: [POL-0710-REPL, POL-0706-INTERRUPT]
   - id: REQ-0008-06-PLACE
-    ears: "コマンドの結果を出すとき、システムは、run の標準出力・ls の一覧・単発コマンドの status・version・help・self-update の結果と、起動中の電話を起動し直す知らせを標準出力に、それ以外（send・get の結果、list の表、知らせ、誤り、対話プロンプト）を標準エラー出力に出さなければならない。知らせと相手からの依頼の知らせの行の先頭には、復帰文字を付ける"
+    ears: "コマンドの結果を出すとき、システムは、run の標準出力・ls の一覧・単発コマンドの status・version・help・self-update の結果と、起動中の電話を起動し直す知らせを標準出力に、それ以外（send・get の結果、list の表、知らせ、誤り、対話プロンプト）を標準エラー出力に出さなければならない。知らせと相手からの依頼の知らせの行の先頭には、復帰文字を付ける（Ctrl-C を受けたときの知らせなどの例外は POL-0712）"
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。スクリプトが標準出力だけを読む"
     touches:
       context: console

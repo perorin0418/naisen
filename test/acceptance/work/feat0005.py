@@ -154,6 +154,9 @@ def ac_0005_13():
         p.a.write('a.txt', 'new')
         p.b.write('a.txt', 'old')
         overwrite('send', p.a, p.b)
+        has('受ける側の画面', p.b.screen, '← ファイルを受け取れませんでした: ')
+        eq('無いファイルの get の終了コード', p.a.naisen('get', 'nofile').code, 1)
+        has('受ける側の画面', p.b.screen, '← ファイルを渡せませんでした: ')
 
 
 def ac_0005_14():
@@ -162,9 +165,14 @@ def ac_0005_14():
         p.b.write('d/y', 'old y')
         p.a.write('d/x', 'new x')
         p.a.write('d/z', 'new z')
+        os.chmod(p.b.path('d'), 0o700)
+        os.chmod(p.b.path('d/x'), 0o600)
+        os.chmod(p.a.path('d'), 0o755)
+        os.chmod(p.a.path('d/x'), 0o755)
         eq('終了コード', p.a.naisen('send', '-f', 'd').code, 0)
         eq('相手側の d', {k: v[1] for k, v in tree(p.b.path('d')).items()},
            {'x': b'new x', 'y': b'old y', 'z': b'new z'})
+        eq('上書きした後の権限（d、d/x）', [p.b.mode(x) for x in ('d', 'd/x')], ['0o700', '0o755'])
 
 
 def ac_0005_15():

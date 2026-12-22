@@ -26,9 +26,9 @@ import (
 
 // Gui は naisen gui。127.0.0.1 でページを出し、ウィンドウからの依頼を電話に渡す。
 type Gui struct {
-	Line     int    // 使う電話の番号
-	LocalDir string // 左（こちら側）に最初に出すディレクトリ（絶対パス）
-	Self     string // この側の user@host（左のペーンの見出し用）
+	Line     int           // 使う電話の番号
+	LocalDir string        // 左（こちら側）に最初に出すディレクトリ（絶対パス）
+	Self     func() string // この側の user@host（左のペーンの見出し用。表示のたびに調べる）
 	Page     []byte
 	Disk     filetransfer.GuiDisk
 	NoOpen   bool
@@ -158,7 +158,7 @@ func (g *Gui) api(h func(r *http.Request) (any, error)) http.HandlerFunc {
 }
 
 func (g *Gui) status(r *http.Request) (any, error) {
-	res := map[string]any{"local": g.LocalDir, "line": g.Line, "inCall": false, "self": g.Self}
+	res := map[string]any{"local": g.LocalDir, "line": g.Line, "inCall": false, "self": g.Self()}
 	c, err := Dial(g.Line)
 	if err != nil {
 		res["message"] = fmt.Sprintf("番号 %d の naisen が終わっています", g.Line)

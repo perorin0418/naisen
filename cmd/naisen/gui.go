@@ -40,7 +40,7 @@ func cmdGui(args []string) int {
 		return 2
 	}
 	g := &consoleinfra.Gui{
-		Line: number, LocalDir: localDir, Self: selfName(), Page: ui.GuiPage, Disk: transferinfra.Disk{},
+		Line: number, LocalDir: localDir, Self: selfName, Page: ui.GuiPage, Disk: transferinfra.Disk{},
 		NoOpen: noOpen, Screen: newScreen(),
 	}
 	if err := g.Run(); err != nil {

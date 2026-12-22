@@ -70,7 +70,7 @@ relations:
     downstream: line
     pattern: customer-supplier
     carries: [Grant]
-    rationale: ストーリー STORY-0001 から（確かめた相手とだけ）：通話の始めの取り交わし（発信と応答）で、お互いの「相手にできること」を運ぶ。発信側の限りは着信の確かめの画面に、着信側の限りは応答で発信側に届く。中身の書き方と読み方は permission が決め、内線はそのまま運ぶ
+    rationale: ストーリー STORY-0001 から（確かめた相手とだけ）：通話の始めの取り交わし（発信と応答）で、お互いの「相手にできること」を運ぶ。発信側の限りは着信の確かめの画面に、着信側の限りは応答で発信側に届く。中身の書き方と読み方と表示の文は permission が決め、内線はそのまま運ぶ。内線は、permission の判断の口から、限っているかと表示の文を受け取り、着信の確かめ・起動時・通話の開始時・status の行に入れる
   - id: REL-0006-PERMISSION-EXEC
     upstream: permission
     downstream: remote-exec
@@ -94,7 +94,7 @@ relations:
     downstream: console
     pattern: conformist
     carries: [Grant]
-    rationale: AI が決めた：--allow・--allow-cmd の書き方の読み方と、「相手にできること」の表示の文は permission が決める。操作口はコマンドラインからそのまま渡し、返った文をそのまま出す。見せる文と判断が同じ規則から出るようにするため（FLOW-0002）
+    rationale: AI が決めた：--allow・--allow-cmd の書き方の読み方と、「相手にできること」の表示の文は permission が決める。操作口はコマンドラインからそのまま渡して判断の口を受け取り、内線と各仕事に渡す。文は内線が画面と status の行に入れ、操作口はそれをそのまま出す。見せる文と判断が同じ規則から出るようにするため（FLOW-0002）
   # 操作口は、利用者の入力を各仕事の頼み方に直し、結果をそのまま見せる。言葉と判断は上流のものを使う
   - id: REL-0009-LINE-CONSOLE
     upstream: line
@@ -113,13 +113,14 @@ relations:
     downstream: console
     pattern: conformist
     carries: [Listing, RemotePath, TransferStats]
+    rationale: AI が決めた：操作口は、送る・受け取る・一覧を file-transfer の頼み方で頼み、結果をそのまま見せる。gui のこちら側の一覧・ドロップしたファイルの一時置き・zip も file-transfer に頼む（POL-0403）。パスと件数の文は文字列で受け渡す
     translations:
       - id: TR-0001-LISTING-LOCAL-TIME
         value: Listing
         source: raw
         from: { time: unix_seconds }
         to:   { time: local_minutes }
-        rationale: AI が決めた：一覧の更新日時は、時刻の帯によらない UNIX 時刻の秒で運び、naisen ls の画面では、表示するプロセスの時刻の帯で分までにして出す（今の表示と README の「更新日時（こちらの時刻）」のとおり）。--json では UNIX 時刻の秒のまま出す
+        rationale: AI が決めた：一覧の更新日時は、時刻の帯によらない UNIX 時刻の秒で運び、naisen ls の画面では、表示するプロセスの時刻の帯で分までにして出す（今の表示と README の「更新日時（こちらの時刻）」のとおり）。--json では UNIX 時刻の秒のまま出す。gui の表し方は FLOW-0004 に書く
   - id: REL-0012-FORWARD-CONSOLE
     upstream: port-forward
     downstream: console
