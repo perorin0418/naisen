@@ -88,7 +88,7 @@ terms:
   - term: 終了コード
     code_name: ExitStatus
     meanings:
-      - { context: remote-exec, definition: 頼んだ run の結果の数。受ける側で実行したコマンドの終了コードのほか、断った 126・起動できない 127・取り消した 130・シグナルで終わった 143・出力を写し終えるのを待つのをやめたときと naisen の失敗の 255（FLOW-0001）。130 は、1 回目の Ctrl-C なら受ける側が止めて返し、2 回目の Ctrl-C なら頼む側がすぐに決める。通話が無い・切れたときの 255 は頼む側が決める }
+      - { context: remote-exec, definition: 頼んだ run の結果の数。受ける側で実行したコマンドの終了コードのほか、断った 126・起動できない 127・取り消した 130・シグナルで終わった 143・出力を写し終えるのを待つのをやめたときと naisen の失敗の 255（FLOW-0001）。130 は、1 回目の Ctrl-C なら受ける側が、止めたとき（終わった後の出力を待つ間の取り消しを含む）に返し、2 回目の Ctrl-C なら頼む側がすぐに決める。通話が無い・切れたときの 255 は頼む側が決める }
   - term: 出力
     code_name: OutputText
     meanings:
@@ -126,7 +126,7 @@ terms:
       - { context: console, definition: 通話中に、同じ側の別の端末から 1 回ずつ使う naisen run・send・get・ls・forward・status・hangup。制御ソケットを通って通話中のプロセスに頼む }
   - term: 制御ソケット
     meanings:
-      - { context: console, definition: 電話ごとに 1 つ作る、所有者だけが使える UNIX ドメインソケット。単発コマンドと gui が通話中のプロセスに頼むための口 }
+      - { context: console, definition: 電話ごとに 1 つ、所有者だけが使えるように作る UNIX ドメインソケット（Windows ではパーミッションで絞れない）。単発コマンドと gui が通話中のプロセスに頼むための口 }
   - term: 更新
     code_name: SelfUpdate
     meanings:

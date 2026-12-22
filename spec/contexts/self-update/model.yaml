@@ -57,5 +57,5 @@ aggregates:
 policies:
   - id: POL-0801-SOURCE
     name: ReleaseSource
-    statement: 取得元は NAISEN_RELEASE_URL（末尾の / を除く）、無ければ https://github.com/perorin0418/naisen/releases。最新版は latest/download/checksums.txt、指定した版は download/<版>/checksums.txt から決め、配布ファイルは download/<版>/<名前> から取る。期限は 1 回の取得（checksums.txt・配布ファイル）ごとに 10 分。HTTPS_PROXY などのプロキシの環境変数に、Go の標準の扱いで従う。User-Agent は「naisen/<版>」。200 以外の応答は失敗にする
+    statement: 取得元は NAISEN_RELEASE_URL（末尾の / を除く）、無ければ https://github.com/perorin0418/naisen/releases。最新版は latest/download/checksums.txt、指定した版は download/<版>/checksums.txt から決め、配布ファイルは download/<版>/<名前> から取る。期限は 1 回の取得（checksums.txt・配布ファイル）ごとに 10 分。HTTPS_PROXY などのプロキシの環境変数に、Go の標準の扱いで従う。User-Agent は「naisen/<版>」。リダイレクトは Go の標準の扱いでたどり、最後の応答が 200 以外なら失敗にする
     rationale: 今の版のふるまいを残す。テストで取得元を差し替えられるようにする（field.yaml の視野外の代わりの確かめ方）

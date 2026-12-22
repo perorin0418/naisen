@@ -35,7 +35,7 @@ aggregates:
         statement: 通信路は流れの中身を解釈も変更もせず、送った順に届ける。依頼の種類は始まりに付けた名前として運び、依頼の種類ごとの処理先の登録で振り分けるだけ。登録の無い種類は「知らない依頼です」で終える
         rationale: 戦略設計の REL-0001〜REL-0004・REL-0014 から（open-host-service）。中身の一致（ファイル・TCP の中継）を通信路が壊さない
       - id: INV-0607-CONTROL-SOCKET-RELAY
-        statement: 制御ソケットの上も同じ枠を使う。1 つの接続に流れは 1 つで、流れの番号は付けない。流量の決まりを使うのは、単発コマンドから通話中のプロセスへの向きだけ。逆の向きは数えずに書き、書き終えた分だけを相手の内線に返すことで抑える。通話中のプロセスは単発コマンドの流れを相手との流れにそのまま中継する。status と hangup は中継せず、通話中のプロセスが自分で答える。単発コマンドがいなくなったら相手に取り消しを送り、接続が先に終わったら単発コマンドに、渡された理由の文を解釈せずに返す
+        statement: 制御ソケットの上も同じ枠を使う。1 つの接続に流れは 1 つで、流れの番号は付けない。流量の決まりを使うのは、単発コマンドから通話中のプロセスへの向きだけ。逆の向きは数えずに書き、書き終えた分だけを相手の内線に返すことで抑える。通話中のプロセスは単発コマンドの流れを相手との流れにそのまま中継する。status と hangup は中継せず、電話のプロセスが自分で答える（status は通話していなくても答える）。単発コマンドがいなくなったら相手に取り消しを送り、接続が先に終わったら単発コマンドに、渡された理由の文を解釈せずに返す
         rationale: REL-0014 から。単発コマンドと gui を、対話プロンプトと同じ経路で動かす
       - id: INV-0608-WIRE-V3
         statement: |
@@ -43,11 +43,11 @@ aggregates:
           - 項目：t（種類）・id（流れの番号）・op（依頼の種類）・cmd・dir・path・force・code・err・msg・win（流量で返す量）・hello
           - 種類：取り交わしの hello・info・welcome・reject、電話を切る bye（どの流れにも属さない）、流れの open・stdin・stdin-eof・stdout・stderr・tar・tar-eof・data・data-eof・cancel・result・window
           - 依頼（op と使う項目）：run は cmd・dir、put（send）は path（置き先）・force、get と ls は path、tcp（forward）は path（ホスト:ポート）。status と hangup は制御ソケットだけで使う
-          - 結果：run は code（取り消しは msg に文）、put と get は path（場所）と msg（件数と大きさの文）、ls は path と msg（一覧の JSON の文字列）、status は msg（JSON の文字列）。失敗は err、断りは err と code 126
+          - 結果：run は code（取り消しは msg に文）、put と get は path（場所）と msg（件数と大きさの文）、ls は path と msg（一覧の JSON の文字列）、status は msg（JSON の文字列）。失敗は err（run は code の 127・255 も入れる。ほかの依頼は code なし）、断りは err と code 126
           - hello の中：version・number・probe・busy・auto・addr・host・user・cwd・profile・code・os・limits（ops・cmds）。version・host・user・cwd・os は空でも入れ、ほかは空なら省く。limits が無いのは限らないこと、ops は null でも省かない。UDP の問い合わせの答えも同じ JSON
           - 一覧の中：path・parent・sep・entries（name・dir・link・size・mtime）。link だけは偽なら省く
           - status の答えの中：number・waiting・inCall・peer・status
-          通信路が意味を知るのは t・id・win と流れの種類だけ。hello は line、op ごとの項目と結果は各仕事、status の答えは console が決め、通信路は解釈せずに運ぶ（INV-0606）
+          通信路が読むのは t・id・win と流れの種類と、振り分ける名前としての op だけ（何の仕事かは解釈しない）。知らない依頼・相手に送れない・接続の終わりのときは、通信路が err を付けた結果を作る。hello は line、op ごとの項目と結果は各仕事、status の答えは console が決め、通信路は解釈せずに運ぶ（INV-0606）
         rationale: ADR-0001 から。同じ版 3 の naisen と通話できることと、起動中の電話に単発コマンドがつながることを、コードを並べ替えた後も守る
     commands:
       - name: open_stream
