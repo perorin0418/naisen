@@ -1,0 +1,101 @@
+format: sdh/feature@1
+id: FEAT-0006-FORWARD
+title: "TCP を転送する"
+purpose: "コンテナの中の開発者が、ホストの localhost でだけ待っているサーバー（データベースなど）を使えるようにする"
+stories: [STORY-0001]
+requirements:
+  - id: REQ-0006-01-RELAY
+    ears: "naisen forward のポートに接続が来たとき、システムは相手側から宛先につなぎ、両方向のバイトを変えずに中継し、受ける側の画面に宛先を知らせなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。ssh -L と同じ向き"
+    touches:
+      context: port-forward
+      elements: [Relay, INV-0501-DEST-ON-RECEIVER, INV-0502-BYTES-UNCHANGED, INV-0503-HALF-CLOSE, INV-0504-ONE-STREAM-PER-CONNECTION, POL-0502-NOTIFY-RECEIVER]
+  - id: REQ-0006-02-BIND
+    ears: "naisen forward を始めたとき、システムは --bind（空の値ならすべてのアドレス）か 127.0.0.1 で待ち受け、ポート 0 なら空いているポートを選んで出し、ポートか宛先の書き方が誤っていれば 2、待ち受けられなければ 1 で終わらなければならない。Ctrl-C ではシグナルで終わる"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。ほかのマシンから使える経路を、明示したときだけ開く"
+    touches:
+      context: port-forward
+      elements: [Relay, POL-0501-BIND, INV-0501-DEST-ON-RECEIVER]
+  - id: REQ-0006-03-FAIL
+    ears: "中継できない接続が来たとき、システムはその接続だけを閉じ、待ち受けを続けなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
+    touches:
+      context: port-forward
+      elements: [Relay, INV-0505-NO-CALL, INV-0506-CHECK-BEFORE-DIAL, POL-0501-BIND, POL-0502-NOTIFY-RECEIVER]
+  - id: REQ-0006-04-START
+    ears: "naisen forward を始めたとき、システムは、番号の指定があれば電話があるかを確かめずに待ち受け、指定が無くて電話を選べなければ 255 で終わらなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
+    touches:
+      context: port-forward
+      elements: [Relay, INV-0505-NO-CALL]
+acceptance:
+  - id: AC-0006-01-RELAY
+    requirement: REQ-0006-01-RELAY
+    given: "相手側の 127.0.0.1 で、受けたものをそのまま返すサーバーが動いている"
+    when: "naisen forward 0 127.0.0.1:<ポート> を実行し、2 つの接続で 5 MiB ずつ送る"
+    then: "どちらの接続でも、送ったものと 1 バイトも違わないものが返る"
+  - id: AC-0006-02-RELAY
+    requirement: REQ-0006-01-RELAY
+    given: "送る側が終わってから返事を出すサーバーが動いている"
+    when: "中継した接続で送り終え、書く向きだけを閉じる"
+    then: "サーバーの返事をすべて受け取る"
+  - id: AC-0006-03-RELAY
+    requirement: REQ-0006-01-RELAY
+    given: "相手側の 127.0.0.1 で、受けたものをそのまま返すサーバーが動いていて、中継した接続の 1 つが、5 MiB を送り込んだまま返事を読んでいない"
+    when: "もう 1 つの接続で 1 MiB をやり取りする"
+    then: "10 秒以内に、送ったものと同じものが返る"
+  - id: AC-0006-04-RELAY
+    requirement: REQ-0006-01-RELAY
+    given: "相手側の localhost で、受けたものをそのまま返すサーバーが動いている"
+    when: "宛先をポートの数字だけにして naisen forward を実行し、接続する"
+    then: "中継され、受ける側の画面に「← 相手が TCP を転送: 」が出る"
+  - id: AC-0006-05-BIND
+    requirement: REQ-0006-02-BIND
+    given: "NAISEN_BIND が 0.0.0.0 で、通話中である"
+    when: "naisen forward 0 80 と、naisen forward --bind 127.0.0.2 0 80 を実行する"
+    then: "標準エラー出力に、順に 127.0.0.1 と 127.0.0.2 の、0 でないポートが出る"
+  - id: AC-0006-06-BIND
+    requirement: REQ-0006-02-BIND
+    given: "ポート P を別のプログラムが使っている"
+    when: "naisen forward P 80 を実行する"
+    then: "終了コード 1 で終わる"
+  - id: AC-0006-07-BIND
+    requirement: REQ-0006-02-BIND
+    given: "通話中である"
+    when: "naisen forward を、引数 1 つ、ポート 70000、宛先 host:0、宛先 host:http で実行する"
+    then: "どれも終了コード 2 で終わる"
+  - id: AC-0006-08-BIND
+    requirement: REQ-0006-02-BIND
+    given: "通話中である"
+    when: "naisen forward --bind \"\" 0 80 を実行する"
+    then: "127.0.0.1 と 127.0.0.7 のどちらからも、待ち受けのポートにつながる"
+  - id: AC-0006-09-BIND
+    requirement: REQ-0006-02-BIND
+    given: "naisen forward が動いている"
+    when: "SIGINT を送る"
+    then: "シグナルで終わる"
+  - id: AC-0006-10-FAIL
+    requirement: REQ-0006-03-FAIL
+    given: "宛先のポートで何も待っていない"
+    when: "naisen forward に接続する"
+    then: "接続が閉じ、標準エラー出力に「からの接続: 」と理由が出て、受ける側に「← つなげませんでした」が出て、サーバーを動かすと次の接続は中継される"
+  - id: AC-0006-11-FAIL
+    requirement: REQ-0006-03-FAIL
+    given: "--allow run の内線と通話中である"
+    when: "naisen forward に接続する"
+    then: "接続が閉じ、宛先のサーバーに接続が来ない"
+  - id: AC-0006-12-FAIL
+    requirement: REQ-0006-03-FAIL
+    given: "naisen forward が動いている"
+    when: "通話を切って接続し、同じ番号でもう一度通話を始めて接続する"
+    then: "切れている間の接続は閉じ、始まってからの接続は中継される"
+  - id: AC-0006-13-START
+    requirement: REQ-0006-04-START
+    given: "通話中の電話が無い"
+    when: "naisen forward 0 80 と naisen forward --line 33 0 80 を実行する"
+    then: "前者は終了コード 255 で終わり、後者は待ち受けを始める"
+  - id: AC-0006-14-START
+    requirement: REQ-0006-04-START
+    given: "naisen forward --line 33 0 80 が動いていて、番号 33 の電話が無い"
+    when: "接続する"
+    then: "接続が閉じ、「番号 33 の naisen はありません」が出て、待ち受けは続く"

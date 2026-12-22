@@ -1,0 +1,23 @@
+format: sdh/signoff@1
+kind: examination
+bundle: strategy
+by: ai-panel
+at: "2026-12-22T04:32:01Z"
+tool_version: 0.9.5
+files:
+    - path: spec/flows/FLOW-0001-EXIT-STATUS.yaml
+      blob: 361d1c19030633db7bfde2a53a63b091ba2235d0
+    - path: spec/flows/FLOW-0002-GRANT.yaml
+      blob: 6a07852e5d416a10a2011d4aa70c300a1a884323
+    - path: spec/flows/FLOW-0003-OUTPUT-TEXT.yaml
+      blob: cb0f2ccd0add8537c133c6b5225d33e9eec6292f
+    - path: spec/flows/FLOW-0004-LISTING-TIME.yaml
+      blob: 2f04574998308e45964dfcc61fd90089397d5326
+    - path: spec/flows/FLOW-0005-CONFIRM-CODE.yaml
+      blob: 3eb730d557a0ebe699553b353cb3b50ee12c8b74
+    - path: spec/strategic/context-map.yaml
+      blob: 5449a67fc5ff685a4d81fd31039a8d6c9c3a6281
+    - path: spec/strategic/glossary.yaml
+      blob: 512f5cd10282a0a6e95d630f2f2c145532523375
+round: 5
+epoch: 0

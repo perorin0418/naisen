@@ -1,0 +1,20 @@
+format: sdh/flow@1
+id: FLOW-0004-LISTING-TIME
+title: 相手側のディレクトリの一覧が、頼んだ側の画面（naisen ls・gui）に出るまで
+carries: Listing
+steps:
+  - context: file-transfer
+    produces: DirectoryListed
+  - context: console
+    via: REL-0011-FILE-CONSOLE
+end_to_end:
+  - id: E2E-0004-LISTING-LOCAL-TIME
+    statement: |
+      一覧の各項目の更新日時は、相手側のファイルの更新の時刻と同じ時刻を指す。
+      - naisen ls --json：UNIX 時刻の秒で、相手側の値と一致する
+      - naisen ls の画面：表示するプロセスの時刻の帯で「年-月-日 時:分」に表し、相手側の時刻を分に切り捨てた値と一致する
+      - gui：ブラウザーの時刻の帯と表示の形で表し、相手側の時刻を秒の単位で同じに表す
+      大きさは、--json ではバイト（フォルダーは 0）、naisen ls の画面ではバイト（フォルダーは「-」）、gui では 1024 未満なら B、それ以上は 1024 で割った小数 1 桁の KiB など（フォルダーは空欄）で表す。
+      項目がとても多く、一覧が 1 つの枠のヘッダーの上限（1 MiB）を超えるディレクトリでは、一覧は届かず、通話が切れる。
+    tolerance: 0
+    rationale: AI が決めた：ホストとコンテナで時刻の帯が違うこと（コンテナは UTC が多い）があるので、運ぶ間は時刻の帯によらない形にし、見る人の帯で見せる。表示の精度（分）は今の版と README の例のとおり

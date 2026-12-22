@@ -1,0 +1,45 @@
+format: sdh/panel@1
+bundle: field
+story: STORY-0001
+delegation: "2026-12-21T15:40:49Z"
+round: 1
+result: approved
+at: "2026-12-22T04:31:59Z"
+tool_version: 0.9.5
+files:
+    - path: spec/field.yaml
+      blob: 9d73281abb8ef94ac85c9665aa771343bb5895a6
+votes:
+    - panelist: advocate-1
+      stance: advocate
+      vote: approve
+      reason: 8 つの区分と視野の範囲は変わらず、「今の機能をすべて残す」「8 つの区分に沿って並べ替える」という人の答えに合っている。変更は、scripts の区分を console に移したことと、確かめられる範囲を正直に書き直したことが中心で、設計書とコードを一致させる目的に近づいている。
+      concerns:
+          - 「受入基準のテストは Linux だけ」は、部品で確かめる 11 件が macOS の CI でも動く点で少し狭い書き方。確かめた範囲を広く見せてはいないので、直さなくてよい。
+          - 視野外の「ブラウザー」の代わりの確かめに「画面の写し」とあるが、今回は撮っていない。gui.html が前と同じ中身なので止める理由にはしないが、人に伝えてほしい。
+    - panelist: advocate-2
+      stance: advocate
+      vote: approve
+      reason: 人の答え「コードを設計書の 8 つの区分に沿って並べ替える」に対し、対応表は 8 区分と実際の置き場所に合っている。差分は scripts の区分の移動、CI で確かめられる範囲の正直な書き直し、--auto の条件の補いで、機能の追加や変更は無い。
+      concerns:
+          - 視野外の代わりの確かめ方のうち、実機での通し、gui の画面、GitHub Actions の実行は、まだ行われていない。人への報告に未確認として残すこと。
+          - 「受入基準のテストは Linux だけ」は少し狭い書き方（部品で確かめる 11 件は macOS の CI でも動く）だが、害は無い。
+    - panelist: neutral-1
+      stance: neutral
+      vote: approve
+      reason: 差分は、scripts の区分を実際の依存（main.version の埋め込み）に合わせて console に移したことと、CI で確かめる範囲を正直に狭く書いたことです。「設計書とコードを完全に一致させる」に沿い、今の機能を視野から落としていません。
+      concerns:
+          - field.yaml:44 は、gui を「AI の目視と画面の写し」で確かめると書いているが、写しはまだ撮っていない。人への報告に未実施として残すこと。
+          - 「受入基準のテストは Linux だけ」は、部品で確かめる受入基準の分だけ実際より狭い書き方。広く見せてはいないので、このままでよい。
+    - panelist: skeptic-1
+      stance: skeptic
+      vote: approve
+      reason: 「設計書を作り、コードと完全に一致させる」に照らし、差分は今の区分と CI の実態に合わせた直しだけです。`scripts/build-release.sh` は `./cmd/naisen` をビルドし `main.version` を埋め込むので、console へ移すのは実物どおりです。CI の書き方（受入基準は Linux だけ、macOS は部品、Windows はビルドと vet）も `build.yml` のコメントと手順に合い、未確認の範囲を正直に書いています。
+      concerns:
+          - 視野外「ブラウザー自身の描画」の代わりの確かめ方に「AI の目視と画面の写し」とあるが、写しは撮っていない。撮るか、未確認として人に伝えること（止める理由にはしない）。
+    - panelist: skeptic-2
+      stance: skeptic
+      vote: approve
+      reason: scripts を console に移したことは、`cmd/naisen` をビルドして `main.version` を埋め込むという実態に合います。CI の範囲の書き方も実態を超えていません。「設計書をコードと完全に一致させる」という人の答えに沿い、今の機能も落としていません。
+      concerns:
+          - macOS では部品の受入基準 11 件も CI で動きますが、field の記述はそれより狭く書いています。過大な記述ではないので、止める理由にはしません。

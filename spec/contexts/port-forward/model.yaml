@@ -1,0 +1,53 @@
+format: sdh/model@1
+context: port-forward
+value_objects:
+  - name: ForwardSpec
+    convention: { bind_default: "127.0.0.1", host_default: localhost, resolved_by: receiver }
+aggregates:
+  - name: Relay
+    root: Relay
+    # 受ける側の、転送する接続 1 つの中継の集約（頼む側で接続を受けたことを、受ける側が依頼として受けたところから始まる）
+    states: [connecting, relaying, refused, closed]
+    terminal: [refused, closed]
+    invariants:
+      - id: INV-0501-DEST-ON-RECEIVER
+        statement: 宛先の名前は受ける側で解決し、受ける側から 10 秒の期限でつなぐ（つなぐ途中の取り消しは、つながった直後か、期限が来たときに効く）。ホストを省くか数字だけなら受ける側の localhost。ポートは 1〜65535 の数字（0 や名前は書き方の誤り 2）
+        rationale: 今の版のふるまいを残す（ssh -L と同じ向き）。koya の中から、ホストの localhost でだけ待つサーバーを使えるようにする
+      - id: INV-0502-BYTES-UNCHANGED
+        statement: 中継するバイトは、両方向とも変えずに、送った順に届ける
+        rationale: 戦略設計（strategy.md）から。データベースなどの通信を壊さない
+      - id: INV-0503-HALF-CLOSE
+        statement: 片側が送り終えたら、もう片側の書く向きだけを閉じ、読む向きは続ける。両方の向きが終わったら中継を終える。どちらかで読めない・書けないときは、その接続だけを閉じる。頼む側なら相手に取り消しを送り、受ける側なら「接続が切れました」か「送れません」の誤りを結果として返す。取り消されたら「取り消しました」を返す（宛先の接続も同時に閉じるので、「接続が切れました」か「送れません」になることもある）
+        rationale: 今の版のふるまいを残す。片側だけ閉じる使い方（送り終えてから返事を読む）を壊さない
+      - id: INV-0504-ONE-STREAM-PER-CONNECTION
+        statement: 頼む側で受けた接続ごとに、1 つの流れで中継する。1 つの接続が遅くても、ほかの接続と依頼は止まらない
+        rationale: REL-0004 から。通信路の流量制御の上に乗る
+      - id: INV-0505-NO-CALL
+        statement: 起動のときに使う電話を 1 度だけ選ぶ。--line か NAISEN_LINE があれば、電話があるかを確かめずにその番号を使い（無い番号でも待ち受けを始め、接続が来るたびに「このマシンに番号 N の naisen はありません」を出して閉じる）、どちらも無くて選べなければ 255 で終わる。起動した後、通話が無いときに来た接続はつながずに閉じる。このときの理由は、電話はあるが通話が無ければ「通話中ではありません…」、電話のプロセスが無ければ「このマシンに番号 N の naisen はありません」（どちらも操作口が付ける）、通話が終わった直後なら「通話は終わっています」（通信路。INV-0607）、中継の途中で通話が終われば通話の終わりの理由（内線。POL-0102。電話のプロセスが理由を書くより先に終われば「通話中のプロセスとの接続が切れました：理由」。INV-0607）。また通話が始まれば、同じ待ち受けで使える
+        rationale: 今の版のふるまいを残す（strategy.md の「地図に関係として書かない、つなぎ方」）
+      - id: INV-0506-CHECK-BEFORE-DIAL
+        statement: 受ける側は、permission の判断を、宛先につなぐ前に行う。断ったらつながない
+        rationale: ストーリー STORY-0001 から（確かめた相手とだけ）。REL-0008 の判断を、仕事の前に必ず通す
+    commands:
+      - name: accept_connection
+      - name: connected
+        from: [connecting]
+        to: relaying
+      - name: refuse
+        from: [connecting]
+        to: refused
+      - name: fail_to_connect
+        from: [connecting]
+        to: closed
+      - name: finish
+        from: [relaying]
+        to: closed
+policies:
+  - id: POL-0501-BIND
+    name: ForwardBind
+    statement: 頼む側の待ち受けのアドレスは --bind、無ければ 127.0.0.1（NAISEN_BIND は使わない。--bind に空の値を渡すとすべてのアドレスで待つ）。ポート 0 なら空いているポートを使い、「<アドレス> → 相手側の <宛先> を転送しています（番号 N の電話。終わるには Ctrl-C）」を出す。書き方の誤りは「待ち受けるポートが正しくありません：値」か「宛先が正しくありません：値（PORT か HOST:PORT）」、引数の数の誤りは使い方を出す。待ち受けられなければ「待ち受けられません：理由」で 1 で終わる。Ctrl-C で終わり（シグナルで終わるので、シェルからは 130 に見える）、中継中の接続も切れる。断られた・つなげない・途中で切れたときは、標準エラー出力に「naisen：<接続元> からの接続：理由」を出し（使う電話が無いときは、接続元を付けない）、その接続だけを閉じて待ち受けを続ける
+    rationale: 今の版のふるまいを残す。ほかのマシンから相手側につなげる経路を、利用者が明示したときだけ開く
+  - id: POL-0502-NOTIFY-RECEIVER
+    name: NotifyReceiver
+    statement: 受ける側の画面に「← 相手が TCP を転送：宛先」、つなげなければ「← つなげませんでした：理由」（頼む側には「つなげません：理由」を返す）、断ったら「← 相手の依頼を断りました：…」を出す
+    rationale: 今の版のふるまいを残す

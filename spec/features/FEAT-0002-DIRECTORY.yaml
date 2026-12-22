@@ -1,0 +1,90 @@
+format: sdh/feature@1
+id: FEAT-0002-DIRECTORY
+title: "電話帳で内線を探す"
+purpose: "コンテナの中の開発者が、番号やホストの名前を覚えていなくても、かけられる内線を見つけられるようにする"
+stories: [STORY-0001]
+requirements:
+  - id: REQ-0002-01-PROBE
+    ears: "電話帳の問い合わせを受けたとき、システムは版によらず待ち受けの情報を答え、着信にしてはならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。版の違う内線も一覧に出せるようにする（ADR-0001）"
+    touches:
+      context: line
+      elements: [Line, INV-0107-PROBE-NOT-CALL]
+  - id: REQ-0002-02-LIST
+    ears: "naisen list を実行したとき、システムは見つけた内線の一覧を標準エラー出力に出し、見つかれば 0、見つからなければ 1 で終わらなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
+    touches:
+      context: line
+      elements: [POL-0104-DIRECTORY]
+  - id: REQ-0002-03-MERGE
+    ears: "--local も引数のホストも無いとき、システムは、NAISEN_HOST があっても UDP でも問い合わせ、番号 0 の返事を捨て、送り元と番号が同じ返事を 1 つにまとめ、 TCP で見つけた内線と同じものを、UDP の分から除かなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
+    touches:
+      context: line
+      elements: [POL-0104-DIRECTORY]
+acceptance:
+  - id: AC-0002-01-PROBE
+    requirement: REQ-0002-01-PROBE
+    given: "--auto の内線が待っている"
+    when: "版 2 の問い合わせの枠を TCP で送る"
+    then: "種類が info の枠に、番号・版 3・auto（真）・ユーザー名・ホスト名・作業ディレクトリ・OS が入って返り、busy は入らず（偽なら省く）、通話は始まらない"
+  - id: AC-0002-02-PROBE
+    requirement: REQ-0002-01-PROBE
+    given: "--auto の内線が待っている"
+    when: "{\"naisen\":\"?\",\"version\":2} を同じ番号の UDP のポートに送り、別に {\"naisen\":\"x\"} を送る"
+    then: "前者には待ち受けの情報の JSON が返り、後者には返らない"
+  - id: AC-0002-03-PROBE
+    requirement: REQ-0002-01-PROBE
+    given: "端末で待つ内線が、着信の確かめをしている"
+    when: "問い合わせの枠を送る"
+    then: "busy が真で返る"
+  - id: AC-0002-04-PROBE
+    requirement: REQ-0002-01-PROBE
+    given: "番号 40 の UDP のポート 7690 を別のプログラムが使っている"
+    when: "naisen --number 40 --auto を起動する"
+    then: "番号 40 で待ち受け、TCP の問い合わせに答える"
+  - id: AC-0002-05-PROBE
+    requirement: REQ-0002-01-PROBE
+    given: "KOYA_PROFILE が dev で、--allow run を付けた --auto の内線が待っている"
+    when: "問い合わせの枠を送る"
+    then: "profile が dev、limits の ops が run だけで返る"
+  - id: AC-0002-06-LIST
+    requirement: REQ-0002-02-LIST
+    given: "手で取る内線 1 と、--auto で通話中の内線 2 がある"
+    when: "naisen list --local を実行する"
+    then: "標準エラー出力に、かけ方・状態（待ち受け中・話し中）・取り方（手で取る・自動）・相手・作業ディレクトリの列が番号の順に出て、標準出力は空で、終了コード 0 になる"
+  - id: AC-0002-07-LIST
+    requirement: REQ-0002-02-LIST
+    given: "内線が無い"
+    when: "naisen list --local を実行する"
+    then: "終了コード 1 になる"
+  - id: AC-0002-08-LIST
+    requirement: REQ-0002-02-LIST
+    given: "版 2 を名乗り、話し中と答える偽の内線がある"
+    when: "naisen list --local を実行する"
+    then: "状態に「版が違う（2）」が出る"
+  - id: AC-0002-09-LIST
+    requirement: REQ-0002-02-LIST
+    given: "127.0.0.1 で内線が待っている"
+    when: "naisen list 127.0.0.1 と naisen list @127.0.0.1 を実行する"
+    then: "どちらも同じ一覧になる"
+  - id: AC-0002-10-LIST
+    requirement: REQ-0002-02-LIST
+    given: "番号 41 のポートに、番号 5 を名乗る偽の内線がある"
+    when: "naisen list --local を実行する"
+    then: "番号 41 として出る"
+  - id: AC-0002-11-MERGE
+    requirement: REQ-0002-03-MERGE
+    given: "127.0.0.1 で内線が 1 つ待っている"
+    when: "naisen list を実行する"
+    then: "一覧の表に、その内線の行が 1 行だけ出る"
+  - id: AC-0002-12-MERGE
+    requirement: REQ-0002-03-MERGE
+    given: "NAISEN_HOST が 127.0.0.9 で、127.0.0.1 で内線が 1 つ待っている"
+    when: "naisen list を実行し、別に naisen list --local を実行する"
+    then: "前者には UDP で見つけたその内線が出て、後者は終了コード 1 になる"
+  - id: AC-0002-13-MERGE
+    requirement: REQ-0002-03-MERGE
+    given: "NAISEN_HOST が 127.0.0.9 で、127.0.0.1 の UDP の 7690 に番号 0 を名乗る偽の内線、7691 に番号 5 を名乗る同じ答えを 2 回返す偽の内線がある"
+    when: "naisen list を実行する"
+    then: "番号 0 の行は出ず、番号 5 の行が 1 行だけ出る"

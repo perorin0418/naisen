@@ -15,14 +15,18 @@ permissions:
 
 jobs:
   test:
-    # テストは sh を使うので、Linux と macOS で動かす（Windows はビルドと go vet だけ）
+    # 受入基準のテスト（test/acceptance）は Linux だけで動く。通しのテスト（test/e2e）と部品のテストは、どの OS でも動く
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+        with:
+          # 受入基準のテストが、並べ替える前のコミット（7c1cc4a）もビルドして比べる
+          fetch-depth: 0
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
@@ -31,8 +35,18 @@ jobs:
         run: test -z "$(gofmt -l .)" || { gofmt -l .; echo "gofmt で整形してください"; exit 1; }
       - run: go vet ./...
       - name: go vet（Windows 向け）
+        if: runner.os == 'Linux'
         run: GOOS=windows go vet ./...
-      - run: go test -race ./...
+      - name: 名前空間を使えるようにする（受入基準のテストが unshare で使う）
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # 受入基準のテストは、ほかの版と全 OS・CPU 用のビルドもするので、時間の上限を既定の 10 分より延ばす
+      - name: 部品と受入基準のテスト
+        shell: bash
+        run: go test -race -timeout 20m $(go list ./... | grep -v /test/e2e)
+      - name: 通しのテスト（ビルドした naisen を動かす）
+        if: ${{ !cancelled() }}
+        run: go test -v -timeout 5m ./test/e2e
 
   build:
     runs-on: ubuntu-latest

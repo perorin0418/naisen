@@ -1,0 +1,55 @@
+format: sdh/signoff@1
+kind: approval
+bundle: feature
+by: ai-panel
+at: "2026-12-22T04:32:07Z"
+tool_version: 0.9.5
+files:
+    - path: spec/contexts/console/model.yaml
+      blob: 1e33940d7d826c551285e6641390c63aadaf9570
+    - path: spec/contexts/file-transfer/model.yaml
+      blob: da2f663fd82f01081ebce89d340b84dc8596de48
+    - path: spec/contexts/line/model.yaml
+      blob: 2829f74c5b504d541b74feb979a27dce3c57ff9a
+    - path: spec/contexts/permission/model.yaml
+      blob: ec377920f21fdc0cd9f03ee8f36935c2d6f05bdb
+    - path: spec/contexts/port-forward/model.yaml
+      blob: 42cb4ebb7e43fd64df4a6b64203e9037fe613eb3
+    - path: spec/contexts/remote-exec/model.yaml
+      blob: b08818cff3d21a14ff1c891c8c34adc713aa617f
+    - path: spec/contexts/self-update/model.yaml
+      blob: 28ca4c1b003daad5a75d279bb7b0068c08a3b19e
+    - path: spec/contexts/transport/model.yaml
+      blob: 63933402dd78b12ccc352d5170c345065d5e6e86
+    - path: spec/features/FEAT-0001-CALL.yaml
+      blob: 7bb1a96175e27d2af6ed6609bfc9aa7711df94f3
+    - path: spec/features/FEAT-0002-DIRECTORY.yaml
+      blob: e6bb614beba94ed428799df828830353cebe67be
+    - path: spec/features/FEAT-0003-LIMIT.yaml
+      blob: 61ade0c75da54f1d98cd0301015741fbb673c0a7
+    - path: spec/features/FEAT-0004-RUN.yaml
+      blob: 5c9822eb3ef959ce42a70ef54d650f09321cd6ac
+    - path: spec/features/FEAT-0005-FILES.yaml
+      blob: 155c20939c0cffa75a56b5aacdfb82fb2589943e
+    - path: spec/features/FEAT-0006-FORWARD.yaml
+      blob: dd1d9ce1cc80f677faef1dd75a0c28a0986e807f
+    - path: spec/features/FEAT-0007-MULTIPLEX.yaml
+      blob: 07927b71907b7166bee476624b19b8a2b9a73c4e
+    - path: spec/features/FEAT-0008-COMMANDS.yaml
+      blob: 4dc62e1e411ff0badadda14019c42404b729e03d
+    - path: spec/features/FEAT-0009-GUI.yaml
+      blob: 5bdd15d871015661ab2df561e184238bcfdbb846
+    - path: spec/features/FEAT-0010-UPDATE.yaml
+      blob: b0d715079769d6464a1c442484fd9cda82aabe8f
+    - path: spec/flows/FLOW-0001-EXIT-STATUS.yaml
+      blob: 361d1c19030633db7bfde2a53a63b091ba2235d0
+    - path: spec/flows/FLOW-0002-GRANT.yaml
+      blob: 6a07852e5d416a10a2011d4aa70c300a1a884323
+    - path: spec/flows/FLOW-0003-OUTPUT-TEXT.yaml
+      blob: cb0f2ccd0add8537c133c6b5225d33e9eec6292f
+    - path: spec/flows/FLOW-0004-LISTING-TIME.yaml
+      blob: 2f04574998308e45964dfcc61fd90089397d5326
+    - path: spec/flows/FLOW-0005-CONFIRM-CODE.yaml
+      blob: 3eb730d557a0ebe699553b353cb3b50ee12c8b74
+round: 2
+epoch: 0

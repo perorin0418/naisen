@@ -1,0 +1,63 @@
+format: sdh/model@1
+context: transport
+# 言葉：「流れを始めた側」「流れを受けた側」「データの送り手・受け手」「依頼の種類ごとの処理先」と書き分ける
+value_objects:
+  - name: Stream
+    convention: { kinds: open_data_eof_cancel_result }
+  - name: StreamID
+    convention: { caller_line: odd_from_1, answerer_line: even_from_2 }
+  - name: Window
+    convention: { size: 1MiB, ack_at: quarter_window }
+  - name: Frame
+    convention: { layout: header_len_4_data_len_4_big_endian_json_header_data, max_part: 1MiB, chunk: 32KiB }
+aggregates:
+  - name: StreamFlow
+    root: StreamFlow
+    states: [open, finished]
+    terminal: [finished]
+    invariants:
+      - id: INV-0601-FRAME-LIMIT
+        statement: 1 つの枠のヘッダーとデータは、それぞれ 1 MiB まで。超える枠か、ヘッダーが JSON として読めない枠（INV-0608 のうち、枠のヘッダーの項目か hello の中の項目の型が違うものを含む。その枠で使わない項目でも同じ。msg に入れる一覧と status の答えの中身は含まない。知らない名前の項目は無視する）を読んだら、読み込みの誤りとして接続を閉じる（終わった理由は内線が付ける。最初の取り交わしでは「フレームが大きすぎます…」「フレームを読めません：理由」が、発信側の画面の理由になる）。データは 32 KiB 以下に分けて送る。ヘッダーの大きさは、送る側では確かめない。バイト列の形（長さ 2 つと JSON）と上限、t・msg・hello の中の項目の名前と型は、最初の取り交わしでも使うので、通信の版を上げても、最初の取り交わしでは変えない（INV-0108）
+        rationale: 今の版のふるまいを残す。壊れた相手やほかのプログラムに、際限なくメモリを使わせない
+      - id: INV-0602-WINDOW
+        statement: 流れごと・向きごとに、データの受け手の返事を待たずに送ってよいデータは 1 MiB まで。数えるのはデータの中身だけ。受け手は処理し終えた量が 256 KiB 以上たまったら送り手に返し、送り手はその分だけ続きを送る
+        rationale: ストーリー STORY-0001 から（作業を進められる）。受け手が遅い 1 つの依頼が、ほかの依頼と逆向きの依頼を止めないようにする（今の版で起きた不具合。main の 13e4ad9）
+      - id: INV-0603-RECEIVE-NEVER-BLOCKS
+        statement: 接続から枠を読む処理は、どの流れのデータの受け手の遅さでも止まらない。返事（流量）の枠はすぐに反映し、ほかの枠は流れごとの列に積んで、届いた順に渡す
+        rationale: INV-0602 と同じ。流量制御だけでは、読む処理が 1 つの流れで止まると全体が止まるため
+      - id: INV-0604-STREAM-ID
+        statement: 流れの番号は、発信した内線の側が始める流れは 1 から奇数、着信した内線の側が始める流れは 2 から偶数。終わった流れの番号の枠は、始まりの枠を除いて捨てる。始まりの枠は、送ってきた内線が使うはずの番号（発信した内線からなら奇数、着信した内線からなら偶数）なら、前に使った番号かを確かめずに新しい流れにし、受け取った内線の側が使うはずの番号なら、何も返さずに捨てる
+        rationale: 今の版のふるまいを残す。両側が同時に流れを始めてもぶつからない
+      - id: INV-0605-ONE-RESULT
+        statement: 1 つの流れは、流れを受けた側が結果を 1 つ返して終わる。取り消しを受けたら、その流れのデータの枠を止め、流量の空きを待っているデータを捨てる（流れはまだ開いていて、結果を返して終わる）。取り消されたときの結果は各仕事が作り、文には通信路が用意した「取り消しました」を使う（転送の例外は INV-0503）。接続が終わったら、すべての流れを取り消しとして終え、渡された理由を返す
+        rationale: 今の版のふるまいを残す。流れを始めた側が、いつ依頼が終わったかを必ず知るようにする
+      - id: INV-0606-CONTENT-OPAQUE
+        statement: 通信路は流れの中身を解釈も変更もせず、送った順に届ける。依頼の種類は始まりに付けた名前として運び、依頼の種類ごとの処理先の登録で振り分けるだけ。登録の無い種類は「知らない依頼です」で終える
+        rationale: 戦略設計の REL-0001〜REL-0004・REL-0014 から（open-host-service）。中身の一致（ファイル・TCP の中継）を通信路が壊さない
+      - id: INV-0607-CONTROL-SOCKET-RELAY
+        statement: 制御ソケットの上も同じ枠を使う。1 つの接続に流れは 1 つで、流れの番号は付けない。流量の決まりを使うのは、単発コマンドから通話中のプロセスへの向きだけ。逆の向きは数えずに書き、書き終えた分だけを相手の内線に返すことで抑える。通話中のプロセスは単発コマンドの流れを相手との流れにそのまま中継する（単発コマンドからは cancel・stdin・stdin-eof・tar・tar-eof・data・data-eof の枠だけを通して、ほかは捨てる。相手からの枠は、流量の返事を除いて、種類を見ずに渡す）。最初の枠が始まりの枠でなければ、何も返さずに閉じる。status と hangup は中継せず、電話のプロセスが自分で答える（status は通話していなくても答える）。単発コマンドがいなくなったら相手に取り消しを送り、接続が先に終わったら単発コマンドに、渡された理由の文を解釈せずに返す。通話が終わった直後に来た単発コマンドの依頼には「通話は終わっています」、相手に送れなければ「相手に送れません：理由」を返す。電話のプロセスが先に終わって接続が切れたら、単発コマンドは「通話中のプロセスとの接続が切れました：理由」を誤りにする
+        rationale: REL-0014 から。単発コマンドと gui を、対話プロンプトと同じ経路で動かす
+      - id: INV-0608-WIRE-V3
+        statement: |
+          通信の版 3 の枠のヘッダーは JSON で、次の名前を使う。空の項目は省き、t だけは必ず入れる。
+          - 項目：t（種類）・id（流れの番号）・op（依頼の種類）・cmd・dir・path・force・code・err・msg・win（流量で返す量）・hello
+          - 種類：取り交わしの hello・info・welcome・reject、電話を切る bye（どの流れにも属さない）、流れの open・stdin・stdin-eof・stdout・stderr・tar・tar-eof・data・data-eof・cancel・result・window
+          - 依頼（op と使う項目）：run は cmd・dir、put（send）は path（置き先）・force、get と ls は path、tcp（forward）は path（ホスト:ポート）。status と hangup は制御ソケットだけで使う
+          - 結果：run は code（取り消しは msg に文）、put と get は path（場所）と msg（件数と大きさの文）、ls は path と msg（一覧の JSON の文字列）、status は msg（JSON の文字列）。tcp と hangup の成功は、ほかの項目なし。失敗は err（run は code の 127・255 も入れる。ほかの依頼は code なし）、断りは err と code 126
+          - hello の中：version・number・probe・busy・auto・addr・host・user・cwd・profile・code・os・limits（ops・cmds）。version・host・user・cwd・os は空でも入れ、ほかは空なら省く。limits が無いのは限らないこと、ops は null でも省かない。UDP の問い合わせの答えも同じ JSON
+          - 一覧の中：path・parent・sep・entries（name・dir・link・size・mtime）。link だけは偽なら省く
+          - status の答えの中：number・waiting・inCall・peer・status。peer と status は空なら省く
+          - 型：t・op・cmd・dir・path・err・msg は文字列、id は 0 以上の 32 ビットの整数、code・win は整数、force は真偽値、hello はオブジェクト。hello の中は、version・number が整数、probe・busy・auto が真偽値、limits がオブジェクト（ops・cmds は文字列の並び）、ほかは文字列
+          通信路が値を使うのは t・id・win と流れの種類と、振り分ける名前としての op だけ（何の仕事かは解釈しない）。ほかの項目は、hello の中も含めて、型だけを確かめる（INV-0601）。知らない依頼・相手に送れない・接続の終わりのときは、通信路が err を付けた結果を作る。hello は line、op ごとの項目と結果は各仕事、status の答えは console が決め、通信路は解釈せずに運ぶ（INV-0606）
+        rationale: ADR-0001 から。同じ版 3 の naisen と通話できることと、起動中の電話に単発コマンドがつながることを、コードを並べ替えた後も守る
+    commands:
+      - name: open_stream
+      - name: finish
+        from: [open]
+        to: finished
+      - name: cancel
+        from: [open]
+        to: open
+      - name: lose_connection
+        from: [open]
+        to: finished

@@ -1,0 +1,52 @@
+format: sdh/panel@1
+bundle: strategy
+story: STORY-0001
+delegation: "2026-12-21T15:40:49Z"
+round: 1
+result: approved
+at: "2026-12-22T04:32:01Z"
+tool_version: 0.9.5
+files:
+    - path: spec/flows/FLOW-0001-EXIT-STATUS.yaml
+      blob: 361d1c19030633db7bfde2a53a63b091ba2235d0
+    - path: spec/flows/FLOW-0002-GRANT.yaml
+      blob: 6a07852e5d416a10a2011d4aa70c300a1a884323
+    - path: spec/flows/FLOW-0003-OUTPUT-TEXT.yaml
+      blob: cb0f2ccd0add8537c133c6b5225d33e9eec6292f
+    - path: spec/flows/FLOW-0004-LISTING-TIME.yaml
+      blob: 2f04574998308e45964dfcc61fd90089397d5326
+    - path: spec/flows/FLOW-0005-CONFIRM-CODE.yaml
+      blob: 3eb730d557a0ebe699553b353cb3b50ee12c8b74
+    - path: spec/strategic/context-map.yaml
+      blob: 5449a67fc5ff685a4d81fd31039a8d6c9c3a6281
+    - path: spec/strategic/glossary.yaml
+      blob: 512f5cd10282a0a6e95d630f2f2c145532523375
+votes:
+    - panelist: advocate-1
+      stance: advocate
+      vote: approve
+      reason: コンテキストの分け方と関係の向きは変わらず、差分は今のコードのふるまいを正確に書き足したもの。終了コード・許す範囲の表示・確認コードの約束は、「確かめた相手とだけ」と「ホストの道具を使って作業を進める」に直接応えている。
+    - panelist: advocate-2
+      stance: advocate
+      vote: approve
+      reason: 差分は、電話につなぐ前の Ctrl-C、作業ディレクトリを調べる時点、バイナリ出力の非保証など、今のコードのふるまいを書き足したもので、人の答え「設計書をコードと完全に一致させる」に沿う。区分と関係の向きは変わらず、「確かめた相手とだけ」を守る FLOW-0002・FLOW-0005 の約束も弱まっていない。
+      concerns:
+          - transport が hello の項目の名前と型の写しを持つため、hello を変えるときは 2 か所を直すことになる。前と同じふるまいを保つためで、REL-0001 と INV-0601 に理由があるので、止める理由にはしない。
+    - panelist: neutral-1
+      stance: neutral
+      vote: approve
+      reason: 8 区分と関係 15 件の向きは変わらず、直しは今のコードのふるまいを言葉にしたものです（電話につなぐ前の Ctrl-C、通話の始まりに調べる作業ディレクトリ、hello の型の写し、着信の確かめの受け持ち）。人の最後の答え「コードと完全に一致させ、仕様は変えない」に合います。
+      concerns:
+          - hello の項目の型を、line・permission・transport の両側で持っている。前と同じふるまいを守るためで、理由も書かれている。hello を変えるときは両方を直す必要がある。
+    - panelist: skeptic-1
+      stance: skeptic
+      vote: approve
+      reason: 「コードと完全に一致させる」に照らし、差分は実際の受け渡しを書き足したもので、読んだコードと合います。例は、作業ディレクトリを通話の始まりごとに調べること、着信の確かめの文と手順を内線が持つこと、hello の型の写しを通信路が持つことです。「確かめた相手とだけ」を支える FLOW-0002 と FLOW-0005 の約束も弱まっていません。
+      concerns:
+          - hello の項目の型が、line の `CallInfo` と transport の `receivedFrame` の 2 か所にある。片方だけ変えるとずれるが、REL-0001 と INV-0601 に理由と合わせる向きが書いてあるので、止めない。
+    - panelist: skeptic-2
+      stance: skeptic
+      vote: approve
+      reason: 流れと関係の書き足し（関数の共有、hello の型の写し、通話ごとの作業ディレクトリ、つなぐ前の Ctrl-C、143 が重なること）は、読んだコードと合います。ストーリーの「確かめた相手とだけ」「実行とファイルのやり取り」を担う 8 区分も、人の答えのとおりです。
+      concerns:
+          - transport が hello の型の写しを持つので、line や permission で形を変えるときは両方を直す必要があります。INV-0601・INV-0608 に書いてあるので、今は止めません。

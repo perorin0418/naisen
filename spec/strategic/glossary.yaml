@@ -1,0 +1,137 @@
+format: sdh/glossary@1
+# 通話の役割は「発信側」（かけた内線）と「着信側」（受けた内線）。依頼の役割とは別
+# 「頼む側」は依頼を出す内線、「受ける側」は依頼を受けて仕事をする内線。どちらの内線も、両方になりうる
+terms:
+  - term: 内線（電話）
+    code_name: Line
+    meanings:
+      - { context: line, definition: 1 つの naisen のプロセスが持つ、番号の付いた電話。着信を待つか、かけるかして、同時に 1 つの相手と通話する }
+  - term: 番号
+    code_name: Number
+    meanings:
+      - { context: line, definition: 内線を見分ける 1〜49 の数。番号 N の待ち受けの内線は TCP の 7650+N で待ち受ける（発信の内線は番号を取るだけで、待ち受けない）。このマシンで空いている最小の番号を使い、待ち受けでは --number で指定もできる }
+  - term: 通話
+    code_name: Call
+    meanings:
+      - { context: line, definition: 発信した内線と受けた内線の間の、1 本の接続によるつながり。最初の取り交わしで受けてから、どちらかが切るか接続が切れるまで }
+  - term: 内線の状態
+    code_name: LineState
+    meanings:
+      - { context: line, definition: 待ち受け中（着信を待っている）・話し中（着信の確かめをしているか、通話している）のどちらか。電話帳に出る（版が違う内線は「版が違う（N）」と出る）。naisen status では「通話中」「通話していない」と出る }
+  - term: 取り方
+    code_name: AnswerMode
+    meanings:
+      - { context: line, definition: 着信を受ける方法。手で取る（着信の確かめをする）か、自動（--auto） }
+  - term: 最初の取り交わし
+    code_name: Handshake
+    meanings:
+      - { context: line, definition: 接続した直後に、発信（または問い合わせ）・応答・断りを 1 回ずつやり取りすること。通信の版・発信の情報・お互いにできること・確認コードを運ぶ。版によらない形で行う（ADR-0001） }
+  - term: 発信の情報
+    code_name: CallInfo
+    meanings:
+      - { context: line, definition: 最初の取り交わしでお互いに相手に見せる、自分の側のユーザー名・ホスト名・OS・作業ディレクトリ・koya のプロファイル・番号・相手に許すこと。発信側は確認コードも見せる }
+  - term: 着信の確かめ
+    code_name: Answering
+    meanings:
+      - { context: line, definition: 着信側の利用者が、発信の情報を見て、受けるか断るかを決めること。15 分答えなければ断る。自動で取る内線では行わない }
+  - term: 確認コード
+    code_name: ConfirmCode
+    meanings:
+      - { context: line, definition: 発信のたびに推測できない乱数で作る 4 桁の数（先頭の 0 も数える。乱数が取れなければ 0000）。発信側と着信側の両方の画面に出し、着信が自分の発信によるものかを人が見比べる }
+  - term: 自動で取る
+    code_name: AutoAnswer
+    meanings:
+      - { context: line, definition: 着信の確かめをせずに受けること（--auto）。届く範囲を限るのは利用者の責任で、naisen は、起動のときの知らせと、受けるたびの相手の知らせ（ADR-0003）を必ず出すだけ }
+  - term: 電話帳
+    code_name: Directory
+    meanings:
+      - { context: line, definition: ネットワークで待っている内線の一覧。問い合わせに答えるだけで、着信にはならない。このマシンとコンテナへの TCP の問い合わせと、LAN への UDP のブロードキャストで集める }
+  - term: 通信の版
+    code_name: ProtocolVersion
+    meanings:
+      - { context: line, definition: 内線どうしのやり取りの形の版。最初の取り交わしで着信側が比べ、違えば「通信の版が違います」と知らせて通話しない（ADR-0001） }
+  - term: 作業ディレクトリ
+    code_name: WorkDir
+    meanings:
+      - { context: line, definition: その内線の naisen を起動したディレクトリ。発信の情報として相手に見せる }
+      - { context: remote-exec, definition: 受ける側が、頼まれたコマンドを実行するディレクトリ。既定は、受ける側の電話のプロセスが通話の始まりに調べた、自分の作業ディレクトリ（ふつうは内線の作業ディレクトリと同じ）。run -C で変えられる（相対パスは作業ディレクトリが基準、~ は受ける側のホーム） }
+      - { context: file-transfer, definition: 受ける側が、頼まれた相対パスを解く基準。remote-exec の既定と同じ、通話の始まりに調べた値で、~ の扱いも remote-exec と同じ }
+  - term: 流れ
+    code_name: Stream
+    meanings:
+      - { context: transport, definition: 1 本の接続の上に同時にいくつも流せる、1 つの仕事のためのやり取りの道。流れの番号で見分け、始まり・データ・終わり・取り消し・結果の決まった形を持つ。始まりには依頼の種類を中身の分からない名前として付けて運び、受け手の登録で振り分けるが、中身が何の仕事かは解釈しない }
+  - term: 流れの番号
+    code_name: StreamID
+    meanings:
+      - { context: transport, definition: 流れを見分ける番号。発信側が始める流れは奇数、受けた側が始める流れは偶数にして、両側が同時に始めてもぶつからないようにする }
+  - term: 流量
+    code_name: Window
+    meanings:
+      - { context: transport, definition: 1 つの流れの 1 つの向きで、受け手の返事を待たずに送ってよいデータの量。1 MiB。受け手が処理した分だけ、送り手は続きを送れる }
+  - term: 依頼の種類
+    code_name: RequestKind
+    meanings:
+      - { context: permission, definition: 頼む側が受ける側に頼む仕事の種類。run（受ける側でコマンドを実行する）・send（頼む側が受ける側にファイルを置く）・get（頼む側が受ける側のファイルを受け取る）・ls（頼む側が受ける側のディレクトリの一覧を見る）・forward（頼む側のために受ける側から TCP でつなぐ）の 5 つ }
+  - term: 相手にできること
+    code_name: Grant
+    meanings:
+      - { context: permission, definition: 受ける側が頼む側に許す依頼の種類と、run で許すコマンドの並び。何も指定しなければすべて許す（ADR-0004）。send か get を許せば、ls を書かなくても一覧は見せる }
+      - { context: line, definition: 最初の取り交わしで、お互いに運んで見せる「相手がこちらでできること」 }
+  - term: 許すコマンド
+    code_name: AllowedCommand
+    meanings:
+      - { context: permission, definition: --allow-cmd で書いた、コマンド名と続けてよい語の並び。頼まれたコマンドラインを語に分け、この語で始まるときだけ実行する }
+  - term: コマンドの語
+    code_name: CommandWords
+    meanings:
+      - { context: permission, definition: 頼まれたコマンドラインを sh と同じ引用符の規則で分けた語の並び。引用符の外の ; & | < > ( ) $ ` と改行、二重引用符の中の $ と ` 、閉じていない引用符があれば分けずに断る（Windows 以外では、末尾の \ も断り、\ を前に付けた記号は文字として扱う。Windows では \ はただの文字） }
+  - term: 終了コード
+    code_name: ExitStatus
+    meanings:
+      - { context: remote-exec, definition: 頼んだ run の結果の数。受ける側で実行したコマンドの終了コードのほか、断った 126・起動できない 127・取り消した 130・シグナルで終わった 143・3 秒たっても出力を写し終えられないときと naisen の失敗の 255（FLOW-0001）。130 は、1 回目の Ctrl-C なら受ける側が、止めたとき（終わった後の出力を待つ間の取り消しを含む）に返し、2 回目の Ctrl-C なら頼む側がすぐに決める。通話が無い・切れたときの 255 は頼む側が決める }
+  - term: 出力
+    code_name: OutputText
+    meanings:
+      - { context: remote-exec, definition: 頼まれて実行したコマンドが出した標準出力と標準エラー出力。受ける側が Windows で UTF-8 でないときだけ UTF-8 に直す（FLOW-0003） }
+  - term: 入力
+    code_name: InputText
+    meanings:
+      - { context: remote-exec, definition: 頼む側が渡す標準入力。変えずにコマンドに渡す }
+  - term: 相手側のパス
+    code_name: RemotePath
+    meanings:
+      - { context: file-transfer, definition: 頼む側が書く、受ける側のファイル・ディレクトリの場所。受ける側の書き方（区切り文字）で解き、相対パスは受ける側の作業ディレクトリが基準、~ は受ける側のホーム }
+  - term: 置き先
+    code_name: Destination
+    meanings:
+      - { context: file-transfer, definition: 送られたファイルを置く場所。既存のディレクトリならその中に元の名前で、そうでなければその名前で置く（cp と同じ）。展開は、置く場所の親ディレクトリ（置き先が既存のディレクトリなら、そのディレクトリ）の外に出ない }
+  - term: 上書き
+    code_name: Overwrite
+    meanings:
+      - { context: file-transfer, definition: 置き先にすでにあるときに置き換えること（-f）。ディレクトリは中身を重ねる。指定しなければ、すでにあると止まる }
+  - term: 一覧
+    code_name: Listing
+    meanings:
+      - { context: file-transfer, definition: 1 つのディレクトリの 1 階層の中身。フォルダーが先、名前の順。項目ごとに名前・種類（ファイル・フォルダー・シンボリックリンク）・大きさ（フォルダーとフォルダーを指すリンクは 0）・更新日時（UNIX 時刻の秒）と、ディレクトリの絶対パスと区切り文字 }
+  - term: 転送
+    code_name: Forward
+    meanings:
+      - { context: port-forward, definition: 頼む側のポートに来た TCP の接続を、受ける側から宛先につないで中継すること（ssh の -L と同じ向き）。中継するバイトは両方向とも変えない }
+  - term: 転送の指定
+    code_name: ForwardSpec
+    meanings:
+      - { context: port-forward, definition: 頼む側で待ち受けるアドレスとポートと、受ける側から見た宛先（ホスト:ポート）。ホストを省くと受ける側の localhost。宛先の名前は受ける側で解決する }
+  - term: 単発コマンド
+    meanings:
+      - { context: console, definition: 通話中に、同じ側の別の端末から 1 回ずつ使う naisen run・send・get・ls・forward・status・hangup。制御ソケットを通って通話中のプロセスに頼む }
+  - term: 制御ソケット
+    meanings:
+      - { context: console, definition: 電話ごとに 1 つ、所有者だけが使えるように作る UNIX ドメインソケット（Windows ではパーミッションで絞れない）。単発コマンドと gui が通話中のプロセスに頼むための口 }
+  - term: 更新
+    code_name: SelfUpdate
+    meanings:
+      - { context: self-update, definition: Releases からこの OS・CPU 用のファイルを取り、checksums.txt の SHA-256 で確かめてから、実行中の naisen を置き換えること }
+  - term: リリースの版
+    code_name: ReleaseVersion
+    meanings:
+      - { context: self-update, definition: vX.Y.Z の形の版。今の版と Releases の最新版を比べて、新しいかを決める }

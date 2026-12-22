@@ -1,0 +1,91 @@
+format: sdh/model@1
+context: file-transfer
+value_objects:
+  - name: RemotePath
+    convention: { path_style: receiver_native, base: receiver_workdir, home: tilde }
+  - name: Destination
+    convention: { rule: cp_like }
+  - name: Listing
+    convention: { time: unix_seconds, size: bytes_zero_for_dirs, order: dirs_first_then_name_lowercase }
+  - name: FileTree
+    convention: { format: tar, kinds: file_dir_symlink, owner: omitted, mtime: sent_but_not_applied }
+  - name: TransferStats
+    convention: { count: regular_files_only, size_unit: binary_1024 }
+aggregates:
+  - name: Transfer
+    root: Transfer
+    # 受ける側の 1 回の send・get の集約。completed は、send なら置き終えた、get なら渡し終えたこと
+    states: [requested, transferring, completed, refused, failed, cancelled]
+    terminal: [completed, refused, failed, cancelled]
+    invariants:
+      - id: INV-0401-DESTINATION
+        statement: 置き先が既存のディレクトリなら、その中に元の名前で置く。そうでなければ、その名前で置く。置き先の末尾の / は無視する。置き先の親ディレクトリが無ければ「置き先のディレクトリ … がありません」の誤りにする。頼む側の LOCAL は頼む側のプロセスの作業ディレクトリが基準で、~ は展開しない。get の LOCAL を省けば頼む側のカレントディレクトリ。gui のこちら側のパスだけは、--dir のディレクトリが基準で、~ をホームに展開する
+        rationale: 今の版のふるまいを残す（cp と同じ）
+      - id: INV-0402-NO-OVERWRITE
+        statement: 置く場所にすでに何かあり、上書き（-f）が無ければ、何も書かずに「すでにあります（上書きするには -f を付けてください）」の誤りにする（send では、残りを受け取って捨て、送り終えたところで誤りを返す）。上書きなら、通常のファイルは作り直さずに中身を書き直す。ディレクトリは中身を重ねる（送られてこなかった既存のファイルは残す）。シンボリックリンクは、既存のファイル・リンク・空のディレクトリを消して置き換え、空でないディレクトリなら誤りにする。ファイルの場所にディレクトリがあるとき・ディレクトリの場所にファイルがあるとき・既存のファイルに書き込む権限が無いときは、上書きでも誤りにする
+        rationale: 今の版のふるまいを残す。うっかり上書きして作業を失わないようにする
+      - id: INV-0403-STAY-INSIDE
+        statement: 展開するときは、置く場所の親ディレクトリ（置き先が既存のディレクトリなら、そのディレクトリ）の外に書かない。整えた名前（d/../e は e）が絶対パス・外に出るもの・「.」のもの、最初の項目と違う最上位の名前の下にあるものは誤りにする。シンボリックリンクをたどって外に出る書き込みも拒む。通常のファイルかリンクを置く場所に既存のシンボリックリンクがあれば、リンク先に書かずにリンクを消してから書く。ディレクトリを置く場所と途中のリンクは、範囲の中のディレクトリを指す相対リンクならたどって書き、それ以外（範囲の外・絶対パス・リンク先が無い・ファイル）は誤りにする（途中のディレクトリの項目を欠いた tar では、範囲の中を指すリンクなら、リンク先を作って書くことがある）
+        rationale: ストーリー STORY-0001 から（隔離を保ったまま）。相手が細工した名前で、置き先の外のファイルを書き換えられないようにする
+      - id: INV-0404-CONTENT-SAME
+        statement: 送ったファイルの中身は、置き先で 1 バイトも変わらない。シンボリックリンクはリンク先の文字列のまま作り、たどらない（送る元がリンクでもリンクとして送る）。通常のファイル・ディレクトリ・シンボリックリンクのほかは送らず、受け取った tar にほかの種類の項目があれば、その項目を無視する。所有者の情報は送らない。更新日時は tar に入るが、置き先では使わない（置いた時刻になる）。受け取ったデータが空なら「受け取ったデータが空です」の誤りにする
+        rationale: ストーリー STORY-0001 から（ファイル・ディレクトリのやり取り）。通しの流れにしなかった中身の一致を、ここで守る（strategy.md）。更新日時を残さないのは今の版のふるまい
+      - id: INV-0405-PERMISSION
+        statement: 使うのは rwx の 9 ビットだけ（setuid・setgid・sticky は落とす）。ファイルのパーミッションは、送り元の値に所有者の読み書き（0o600）を足した値に付け直す。ディレクトリは送り元の値に 0o700 を足した値で作る（作るときに umask がかかる。既にあるディレクトリは変えない）。tar の中に項目として含まれない途中のディレクトリは、ファイルとリンクの親なら 0o755、ディレクトリの項目の親ならその項目と同じ値で作る（umask がかかる）
+        rationale: 今の版のふるまいを残す。受け取った利用者が、自分のファイルを読み書きできなくなるのを防ぐ
+      - id: INV-0406-NO-ROOT
+        statement: 送る元を絶対パスに直した結果が / や C:\ のような最上位なら送らない。「.」は、そのディレクトリを元の名前で送る。最後の名前がコロンか「コロンと \」で終わるものは、OS によらず送らない。送る元が無ければ誤りにする
+        rationale: 今の版のふるまいを残す。うっかりディスク全体を送らないようにする
+      - id: INV-0407-PARTIAL-ON-CANCEL
+        statement: 受け取りの途中で終わったら（取り消し・失敗・通話の切断のどれでも）、書き手（send なら受ける側、get なら頼む側）は途中まで書いたファイルを残す。send では、送る側で読めなかったとき・通話が切れたときも、受ける側では取り消しとして扱い、画面に「← ファイルの受け取りを取り消しました（途中まで書いたファイルが残っていることがあります）」と出す
+        rationale: 今の版のふるまいを残す。消すと、上書きで重ねた既存のファイルまで失うおそれがある
+      - id: INV-0410-CHECK-BEFORE-WRITE
+        statement: 受ける側は、permission の判断を、書く・読む・一覧を作る前に行う。断ったら何も書かず何も渡さない
+        rationale: ストーリー STORY-0001 から（確かめた相手とだけ）。REL-0007 の判断を、仕事の前に必ず通す
+    commands:
+      - name: request
+      - name: accept
+        from: [requested]
+        to: transferring
+      - name: refuse
+        from: [requested]
+        to: refused
+      - name: complete
+        emits: [FilesPlaced]
+        from: [transferring]
+        to: completed
+      - name: fail
+        from: [requested, transferring]
+        to: failed
+      - name: cancel
+        from: [requested, transferring]
+        to: cancelled
+  - name: DirectoryListing
+    root: DirectoryListing
+    invariants:
+      - id: INV-0408-LISTING
+        statement: 一覧は 1 階層だけで、フォルダーが先、名前を小文字にした順（小文字にして同じ名前になるものどうしの順は決まらない）。ディレクトリでないパスなら誤りにする。項目は名前・フォルダーか・シンボリックリンクか・大きさ（バイト。フォルダーとフォルダーを指すリンクは 0。それ以外は、リンク先の無いリンクと特殊なファイルも含めて入れる）・更新日時（UNIX 時刻の秒）。リンクの大きさと更新日時はリンク自身のもの。リンク先がフォルダーのリンクはフォルダーとして並べる。読めない項目は除き、空でも空の並びを返す。ディレクトリの絶対パス・親・区切り文字も返す。一覧は 1 つの枠のヘッダーで運ぶので、項目が多くてヘッダーが 1 MiB を超えると、読む側の誤りで通話ごと切れる（INV-0601）
+        rationale: FLOW-0004 の通しの約束を file-transfer の側で守る。今の版のふるまいを残す
+      - id: INV-0411-LIST-CHECK
+        statement: 受ける側は、一覧を作る前に permission の判断（ls・send・get のどれかを許しているか）を行い、断ったら何も渡さない
+        rationale: INV-0410 と同じ（一覧は Transfer と別の集約なので、ここにも置く）
+    commands:
+      - name: list
+        emits: [DirectoryListed]
+      - name: refuse
+events:
+  - name: DirectoryListed
+  - name: FilesPlaced
+policies:
+  - id: POL-0401-NOTIFY-RECEIVER
+    name: NotifyReceiver
+    statement: 受ける側の画面に、送られてくる「← 相手がファイルを送ってきます → 置き先」・受け取った「← 受け取りました：場所（件数と大きさ）」・受け取れなかった・渡す・渡した・渡せなかった・断った「← 相手の依頼を断りました：…」ことを出す。受け取れなかったときは「← ファイルを受け取れませんでした：理由」（取り消しは INV-0407 の文）、渡せなかったとき（取り消しも）は「← ファイルを渡せませんでした：理由」。ただし、すべて送った後の終わりの知らせだけを送れなかったとき（通話が切れた）は、何も出さない。許した一覧（ls）は出さない（断った一覧は出す）
+    rationale: 今の版のふるまいを残す。gui が一覧を何度も読むので、一覧まで出すと画面が埋まる
+  - id: POL-0402-STATS
+    name: TransferStats
+    statement: 送った・受け取った結果は「N ファイル、大きさ」で表し、頼む側には「送りました → 相手側 場所（…）」「受け取りました → 場所（…）」と出す。N は通常のファイルの数。大きさは 1024 未満なら B、それ以上は 1024 で割って小数 1 桁の KiB・MiB・GiB・TiB・PiB・EiB
+    rationale: 今の版のふるまいを残す
+  - id: POL-0403-GUI-FILES
+    name: GuiFiles
+    statement: gui のためのファイルの読み書きも、file-transfer の手順を通す（操作口は画面と HTTP の受け渡しだけを持つ）。こちら側の一覧は INV-0408 と同じ形。ドロップしたファイルは、一時ディレクトリにファイル 0o644・ディレクトリ 0o755（どちらも umask がかかる）で置いてから送る（INV-0405 とは別の決まり）。名前の \ は、OS によらず / と同じ区切りとして扱う（a\b.txt は a の中の b.txt になる）。整えた名前が、外に出るもの・絶対パス・「.」になるか、コロンを含めば拒み、ほかのファイルも含めて何も送らない。空のフォルダーは知らせずに省き、送るファイルが 1 つも無ければ「送るファイルがありません（空のフォルダーは送れません）」の誤りにする。最上位の項目ごとに送り、1 つが失敗しても残りを続ける（電話につなげなければそこでやめ、全体を 1 つの誤りにする）。こちら側から相手側へ送るときは、送り先のディレクトリの指定が空なら「送り先がありません」の誤りにする（画面からは必ず指定が付く）。先に送る元があるかをリンク先まで見て確かめるので、リンク先の無いリンクは誤りにする（naisen send なら送れる）。ウィンドウの外への受け取りは、一時ディレクトリに受け取ってから渡す。フォルダーは zip にし、通常のファイルとディレクトリだけを入れる（リンクと特殊なファイルは入れない）。受け取った項目そのものがリンクなら、こちら側でリンク先をたどる（リンク先が無ければ誤り、ファイルならその中身、ディレクトリなら空の zip を渡す）。URL の最後の名前が index.html のもの（画面からは、index.html という名前のファイル）は、ウィンドウの外へは受け取れない（中身を返さずに転送し、転送先が 404 になる）
+    rationale: 今の版のふるまい。置き場所は戦略設計（strategy.md）から。ファイルの読み書きを 1 つのコンテキストにまとめる

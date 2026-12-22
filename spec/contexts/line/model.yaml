@@ -1,0 +1,134 @@
+format: sdh/model@1
+context: line
+# 言葉：通話の役割は「発信側・着信側」、依頼の役割は「頼む側・受ける側」（spec/detail/model.md）
+value_objects:
+  - name: Number
+    convention: { range: "1-49", port: base_7650_plus_number }
+  - name: ConfirmCode
+    convention: { digits: 4, zero_padded: "true", source: crypto_random }
+  - name: ProtocolVersion
+    convention: { value: "3" }
+  - name: HandshakeFrame
+    convention: { layout: header_len_4_data_len_4_big_endian_json_header, fixed_across_versions: "true" }
+  - name: CallInfo
+    convention: { confirm_code_digits: 4, confirm_code_from: caller_only, number: sender_own_number, fields: user_host_os_workdir_profile_number_grant }
+  - name: NumberReservation
+    convention: { by: control_socket }
+aggregates:
+  - name: Line
+    root: Line
+    states: [waiting, ringing, in_call, closed]
+    terminal: [closed]
+    invariants:
+      - id: INV-0101-ONE-CALL
+        statement: 1 つの待ち受けの内線が同時に通話する相手は 1 つだけ。呼び出し中か通話中に来た着信（問い合わせを除く）は「話し中です」と断る（断りを書く期限は 5 秒。問い合わせの答えを書く期限も同じ。版の違い・「受けてもらえませんでした」・「応答がありませんでした」の断りには期限が無い）
+        rationale: 今の版のふるまいを残す（STORY-0001 の問い：今の機能をすべて残す）。通話ごとに別の内線を起動すれば複数の koya と話せるので、1 つの内線を 1 つの通話に限って、どの相手の依頼かを取り違えないようにする
+      - id: INV-0102-NUMBER
+        statement: 番号は 1〜49。番号 N の待ち受けの内線は TCP の 7650+N で待ち受ける。--number を省くか 0 なら、待ち受けのポートと番号の確保（NumberReservation）の両方を、番号ごとにこの順で取れた最小の番号を使い（片方だけ取れたときは放して次の番号へ進む）、どれも取れなければ 1 で終わる。--number N を付ければ N だけを試し、範囲の外なら 2、使えなければほかを探さずに 1 で終わる。取れないときの文は、--number N なら「番号 N（ポート P）で待ち受けられません：理由」か番号の確保の誤り、省いたなら「空いている番号がありません（1〜49）：最後の理由」
+        rationale: 今の版のふるまいを残す。ホストとコンテナが同じ番号の空間（ポート）を分け合うので、範囲と対応を決めておく
+      - id: INV-0103-VERSION-MATCH
+        statement: 着信側は、着信を待っているときに受けた発信の通信の版を比べ、違えば「naisen の通信の版が違います（相手 自分の版、発信側 X）。同じ版の naisen を使ってください」と知らせて断る。呼び出し中・通話中に来た発信は、版が違っても「話し中です」と断る。発信側は、応答の版を確かめない（番号を省いたときの候補選びでは版を見る。INV-0110）
+        rationale: 今の版のふるまい（ADR-0001）。版が違うまま通話すると、やり取りを読み違えて誤った操作をしうる。着信側が必ず比べるので、版の違う相手とは通話にならない
+      - id: INV-0104-RING-TIMEOUT
+        statement: 着信側は、接続から 10 秒以内に最初の枠が届かなければ切る。着信の確かめは 15 分で打ち切り「応答がありませんでした」と断る。発信側は、TCP の接続を 5 秒で打ち切り、応答を 15 分 15 秒まで待つ。発信側が先に切ったら、着信の確かめをやめる
+        rationale: 今の版のふるまいを残す。席を外した利用者の内線が、いつまでも話し中のまま残らないようにする
+      - id: INV-0105-CONFIRM-CODE
+        statement: 確認コードは発信のたびに暗号の乱数で 0〜9999 から選び、前を 0 で埋めた 4 桁にする。発信側の画面と、着信側の着信の確かめの画面に同じ値を出す。naisen は照らし合わせず、人が見比べる。乱数が取れなければ 0000 にする
+        rationale: 今の版のふるまい。ストーリー STORY-0001 から（確かめた相手とだけ）。FLOW-0005 の通しの約束を内線の側で守る
+      - id: INV-0106-AUTO-ANNOUNCE
+        statement: 自動で取る内線（--auto）は、起動のときに「自動で取ります（このポートに届く誰からの着信も、確かめずに受けます）」と必ず出し、コンテナの中ならポートの公開のしかたを案内する。受けたときは相手と作業ディレクトリを出す
+        rationale: ADR-0003 から。確かめずに受けることを、利用者が必ず知っているようにする
+      - id: INV-0107-PROBE-NOT-CALL
+        statement: 電話帳の問い合わせには、版によらず、待ち受けの情報（番号・版・状態・取り方・ユーザー名・ホスト名・作業ディレクトリ・OS・koya のプロファイル・相手に許すこと）を答えるだけで、着信にしない。呼び出し中も「話し中」と答える。TCP の問い合わせは最初の取り交わしと同じ枠で待ち受けのポートに、UDP の問い合わせは待ち受けと同じアドレス・同じ番号の UDP のポートに（127.0.0.1 で待つ内線は、ほかのマシンからの問い合わせには届かない）、枠に入れない JSON（{"naisen":"?","version":N} に、待ち受けの情報の JSON で答える）で、どちらの形も版によらず変えない。UDP のポートを取れなければ、知らせずに待ち受けを続け、UDP の問い合わせに答えないだけ
+        rationale: 今の版のふるまいを残す。版が違う内線も電話帳に「版が違う」と出せるようにする（ADR-0001）
+      - id: INV-0108-HANDSHAKE-FRAME
+        statement: 最初の取り交わし（発信・問い合わせ・情報・応答・断り）は、通信の版によらず同じ枠（ヘッダーの長さ 4 バイトとデータの長さ 4 バイトを big-endian で、続けて JSON のヘッダー）で行い、ヘッダーの項目 t（hello・info・welcome・reject）・hello.version・hello.probe・msg の名前と意味を変えない。hello の中の、電話帳と着信の画面に出す待ち受けの情報の項目（INV-0107。名前は INV-0608）と確認コード（code）も、版の違う内線を電話帳に出すために、名前と型を変えない。枠のヘッダーの t・msg・hello のほかの項目（id・op など）は使わない（型が違えば、読めない枠として扱う。INV-0601）。バイト列の形（長さ 2 つと JSON）と 1 MiB の上限は通信路の枠と同じで、読み書きする関数も共有する。通信路の枠のバイト列の形を変えるときは、関数の共有をやめ、最初の取り交わしの形は今のまま残す。通信路の多重化は、受けた後に始める
+        rationale: ADR-0001 から。版が違う相手とも、断りの知らせを読み合えるようにする。通話が始まった後の通信路の枠（transport の Frame）の種類と項目は版で変えてよいので、別の値オブジェクトにした
+      - id: INV-0111-ANSWER
+        statement: 着信の確かめは、y か yes のときだけ受け（大文字小文字と前後の空白は区別しない。n・no も同じ）、n・no・空の答え・入力の終わり・Ctrl-C は「受けてもらえませんでした」と断り、それ以外は聞き直す。--auto でなければ、待ち受けには端末が要る（無ければ 2 で終わる）
+        rationale: 今の版のふるまいを残す。答えなければ断る、を既定にして、うっかり受けないようにする（ストーリー STORY-0001：確かめた相手とだけ）
+      - id: INV-0112-ONCE
+        statement: --once を付けた待ち受けの内線は、受けた通話が終わったら待ち受けをやめて 0 で終わる。断った・失敗した着信では終わらない。付けなければ、通話が終わるとまた待ち受ける。Ctrl-C か入力の終わりで 0 で終わるのは、着信を待っている間だけ。呼び出し中の Ctrl-C と入力の終わりは着信を断って待ち受けに戻る。通話中の Ctrl-C は、端末があれば電話を切らず（POL-0706）、端末が無ければ電話を切る。通話中の入力の終わりは電話を切る。電話を切った後は通話の終わりと同じで、--once なら 0 で終わり、付けていなければ待ち受けに戻る。入力が終わっていれば、待ち受けに戻ったところで 0 で終わる。入力の終わりを見るのは標準入力が端末のときだけ（端末が無ければ標準入力を読まない）
+        rationale: 今の版のふるまいを残す
+    commands:
+      - name: open_line
+      - name: receive_call
+        emits: [CallRinging]
+        from: [waiting]
+        to: ringing
+      - name: answer
+        emits: [CallAnswered]
+        from: [ringing]
+        to: in_call
+      - name: decline
+        from: [ringing]
+        to: waiting
+      - name: end_call
+        emits: [CallEnded]
+        from: [in_call]
+        to: waiting
+      - name: end_call_once
+        emits: [CallEnded]
+        from: [in_call]
+        to: closed
+      - name: close_line
+        from: [waiting]
+        to: closed
+  - name: OutgoingCall
+    root: OutgoingCall
+    states: [dialing, in_call, closed]
+    terminal: [closed]
+    invariants:
+      - id: INV-0109-HOST-SEARCH
+        statement: かける先のホストは、引数に @ホスト があればそのホストだけ、@ホスト が無く NAISEN_HOST があればそのホストだけにする（つながらなくても、ほかのホストにはかけない）。どちらも無いときの候補は、コンテナの中なら host.containers.internal・host.docker.internal・127.0.0.1 をこの順に、ホストなら 127.0.0.1。候補の中で、つながらない（接続か名前解決の失敗）ときだけ次へ進み、断られたときは次へ進まない。どれもつながらなければ 1 で終わる
+        rationale: 今の版のふるまいを残す。コンテナの実行環境（podman・docker）ごとにホストの名前が違うので、利用者が名前を知らなくてもかけられるようにする。指定したホストにつながらないときに別のホストの同じ番号へかけると、違う相手に依頼を出してしまう（ストーリー STORY-0001：確かめた相手とだけ）
+      - id: INV-0110-AUTO-PICK
+        statement: 番号を省いてかけるときは、電話帳（TCP）を引く。1 つも見つからなければ「見つかりません」で 1。空いていて版が同じ内線がちょうど 1 つならそこにかけ、0 か 2 つ以上なら電話帳を出してかけずに 1 で終わる（0 なら「空いている内線がありません」、2 つ以上なら「かける先を指定してください」と例）。電話帳を引いている間の Ctrl-C はすぐには効かず、引き終わってから効く（かける先が 1 つに決まっていたら「発信をやめました」で 1。それ以外なら、Ctrl-C が無いときと同じ終わり方で 1）。TCP で見つけたものは、同じ内線が 2 つのホスト名で見えてもまとめずに数える（名前解決の先頭の IP が同じホスト名は 1 回だけ調べるので、その分は二重にならない。POL-0104）
+        rationale: 今の版のふるまいを残す。どの内線にかけたかを利用者が取り違えないよう、選べるときだけ自動で選ぶ
+      - id: INV-0113-CALLER-NUMBER
+        statement: 発信の内線も、番号の確保（NumberReservation）で 1〜49 の空いている最小の番号を取る（TCP のポートは使わない）。取れなければ「空いている番号がありません（1〜49）」で 1 で終わる。発信の情報の番号はこの番号
+        rationale: 今の版のふるまいを残す。単発コマンドが --line で発信の内線も選べるようにする
+    commands:
+      - name: place_call
+        emits: [CallPlaced]
+      - name: connected
+        emits: [CallAnswered]
+        from: [dialing]
+        to: in_call
+      - name: give_up
+        from: [dialing]
+        to: closed
+      - name: hang_up
+        emits: [CallEnded]
+        from: [in_call]
+        to: closed
+events:
+  - name: CallPlaced
+  - name: CallRinging
+  - name: CallAnswered
+  - name: CallEnded
+policies:
+  - id: POL-0101-BIND-DEFAULT
+    name: BindDefault
+    statement: 待ち受けのアドレスは --bind、NAISEN_BIND、127.0.0.1 の順に決める（--bind に空の値を渡すと、NAISEN_BIND も使わない）。どちらも無く、--auto でコンテナの中（環境変数 container があるか /.dockerenv か /run/.containerenv がある）なら 0.0.0.0 にする。0.0.0.0 では、OS で IPv6 が使えれば IPv6 でも待ち受ける（Go の標準の扱い）
+    rationale: 今の版のふるまいを残す。ホストでは外から届かないようにし、コンテナの中ではポートを公開したときにホストから届くようにする（ADR-0002・ADR-0003）
+  - id: POL-0102-CALL-END-REASON
+    name: CallEndReason
+    statement: 通話が終わった理由は、こちらから切ったら「電話を切りました」、相手が切ったら「相手が電話を切りました」、接続が読めなくなったら「通話が切れました」とし、最初についた理由だけを残す。こちらから切るときは、相手に bye の枠を送ってから接続を閉じ、相手は bye を受けて、切られたと知る。終わったら通信路のすべての流れを閉じ、その理由を渡す
+    rationale: 今の版のふるまいを残す。単発コマンドや gui が、通話が終わった理由を同じ言葉で知らせられるようにする
+  - id: POL-0103-NUMBER-RESERVATION-PORT
+    name: NumberReservationPort
+    statement: 番号の確保は、line が決める口（NumberReservation）を通して行う。口は、番号を 1 つ試して、取れたか取れなかった理由を返し、取れたものを電話が終わったときに放す。取れない理由（ほかの電話が使っている、置き場所を作れない、など）で扱いは変えない。番号を探しているときは次の番号へ進み、--number N のときは 1 で終わる（INV-0102）。口の中身（制御ソケットを作る）は console の infrastructure が受け持つ。入口（cmd/naisen）が組み合わせる
+    rationale: AI が決めた：制御ソケットは操作口のもの（戦略設計）だが、番号の割り当ては内線の決まり。line が下流の console のコードに頼らずに済むよう、line が口を決め、console が中身を入れる
+  - id: POL-0104-DIRECTORY
+    name: Directory
+    statement: 電話帳（naisen list）は、候補のホスト（INV-0109 と同じ決め方。引数のホストは、先頭の @ を省ける）の番号 1〜49 に TCP で同時に問い合わせる（接続 1 秒、つながってからのやり取り 2 秒。名前解決の先頭の IP が同じホスト名は 1 回だけ）。--local も引数のホストも無いときは、UDP でも 255.255.255.255 と、このマシンの各ネットワークのブロードキャストアドレスと、127.0.0.1 の番号 1〜49 に問い合わせて 800 ms 待つ（NAISEN_HOST があっても行う）。TCP で見つけたものどうしは、同じ内線でもまとめない。UDP で見つけたもののうち、ユーザー・ホスト・番号・作業ディレクトリが、TCP の分か先の UDP の分と同じものは除く（その前に、送り元の IP と番号が同じ返事は 1 つにまとめ、番号が 0 の返事は捨てる）。TCP の分、残った UDP の分の順に、それぞれの中をホストの文字の順、番号の順に並べる。番号は、TCP の分は問い合わせた番号、UDP の分は相手が名乗った番号。状態は「版が違う（N）」「話し中」「待ち受け中」の順で優先して出す。列は、かけ方・状態・取り方（自動・手で取る）・相手・作業ディレクトリで、後ろにかけ方の例を付け、標準エラー出力に出す。見つからなければ 1
+    rationale: 今の版のふるまいを残す
+  - id: POL-0105-LINE-SCREEN
+    name: LineScreen
+    statement: 待ち受けを始めたら「あなたの番号は N です（アドレスで待っています…）」を出し、--auto でなければ「koya の中から naisen call N でかけられます」も出す。着信を待つ間に行を入力したときと、待ち受けに戻るたびに「番号 N で着信を待っています」を出す（入力の中身は使わない）。通話が始まったら相手の番号・ユーザー・ホスト・作業ディレクトリを出す。発信側の画面と status に出る相手の番号は、相手が名乗った番号ではなく、かけた番号。通話が終わると、両側の電話の画面に理由を出す。着信側は、断った理由・版の違い・「相手が切りました」（着信の確かめの途中で、発信側から何かが届いたときも同じ）も自分の画面に出す（話し中で断ったことは出さない）。発信側は、つながったら「番号 N（アドレス）にかけています… 確認コード …」を出し、断られたら届いた理由をそのまま、枠は読めたが応答でも断りでもなければ「相手が naisen ではないようです」、枠を読めない・切れた・時間切れなら「相手の返事を受け取れません：理由」、発信の枠を送れなければその誤りをそのまま、どこにもつながらなければ「番号 N につながりません（…）」の後に試したホストごとの理由を並べて出す。応答を待つ間に Ctrl-C を受けたら「発信をやめました」を出して 1 で終わる。かける先の番号が 1〜49 でなければ「番号は 1〜49 の数字です」で 2。koya のプロファイルは環境変数 KOYA_PROFILE の値で、空なら画面に出さない
+    rationale: 今の版のふるまい
+  - id: POL-0106-UNKNOWN-FIRST-FRAME
+    name: UnknownFirstFrame
+    statement: 最初の枠が発信でも問い合わせでもない接続は、何も返さず、着信側の画面にも何も出さずに切る
+    rationale: 今の版のふるまい。naisen 以外のプログラムがつないできても、着信にしない
