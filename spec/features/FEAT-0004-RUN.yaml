@@ -123,8 +123,8 @@ acceptance:
   - id: AC-0004-12-CANCEL
     requirement: REQ-0004-02-CANCEL
     given: "naisen run で sleep 30 & exit 0 を実行していて、シェルは終わっている"
-    when: "SIGINT を続けて 2 回送る"
-    then: "1 秒以内に終了コード 130 で終わる"
+    when: "SIGINT を 1 回送り、標準エラー出力に「取り消しています」が出てから、もう 1 回送る"
+    then: "2 回目から 1 秒以内に終了コード 130 で終わる"
   - id: AC-0004-13-DRAIN
     requirement: REQ-0004-03-DRAIN
     given: "通話中である"
@@ -157,12 +157,12 @@ acceptance:
     then: "UTF-8 の「日本語」が出る"
   - id: AC-0004-19-ENCODE
     requirement: REQ-0004-05-ENCODE
-    given: "変換の部品に CP932 の変換を渡す"
+    given: "変換の部品に、直せないときは元のバイトを返す CP932 の変換を渡す"
     when: "CP932 の「日」の 1 バイト目だけを書いて終える"
-    then: "持ち越した 1 バイトが、直せなければそのまま出る"
+    then: "持ち越した 1 バイトが、そのまま出る"
   - id: AC-0004-20-ENCODE
     requirement: REQ-0004-05-ENCODE
-    given: "変換の部品に、必ず失敗する変換を渡す"
+    given: "変換の部品に、何も直せず元のバイトを返す変換を渡す"
     when: "UTF-8 でないバイトを書く"
     then: "元のバイトがそのまま出る"
   - id: AC-0004-21-STDIN

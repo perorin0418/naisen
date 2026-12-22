@@ -40,7 +40,7 @@ acceptance:
     then: "どちらも 5 秒以内に ok が出て、終了コード 0 になる"
   - id: AC-0007-04-WIRE
     requirement: REQ-0007-02-WIRE
-    given: "コミット 7c1cc4a（並べ替える前）からビルドした naisen と、今の naisen がある"
+    given: "コミット 7c1cc4a（並べ替える前）からビルドした naisen と、今の naisen があり、着信側は端末で起動して y で答える"
     when: "どちらを発信側にしても、両方の向きで、5 MiB のデータを run の標準入力と出力・send・get・forward でやり取りし、ls と、--allow run,send,get,ls,forward を付けた側の status を見る"
     then: "すべて成功して中身が 1 バイトも違わず、確認コードと「できること」が両側に出る。その後の hangup で、5 秒以内に両側の通話が終わる"
   - id: AC-0007-05-WIRE

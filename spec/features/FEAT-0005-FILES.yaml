@@ -109,7 +109,7 @@ acceptance:
     requirement: REQ-0005-02-SAME
     given: "受ける側の umask が 077 で、0o755 のファイルと、0o500 のディレクトリがある"
     when: "まとめたディレクトリを送る"
-    then: "ファイルは 0o755、ディレクトリは 0o700 で置かれる"
+    then: "ファイルは 0o755、ディレクトリは、まとめたディレクトリ自身も 0o700 で置かれる"
   - id: AC-0005-11-SAME
     requirement: REQ-0005-02-SAME
     given: "ファイルを指すリンク l がある"
