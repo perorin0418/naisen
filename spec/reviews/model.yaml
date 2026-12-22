@@ -1,63 +1,59 @@
 format: sdh/review@1
 bundle: model
-round: 1
-at: "2026-12-22T00:57:26Z"
-tool_version: 0.9.4
+round: 2
+at: "2026-12-22T01:39:33Z"
+tool_version: 0.9.5
 files:
     - path: spec/contexts/console/model.yaml
-      blob: a9f5ee888f2e000dcd1df692e4242fe5e4ae155a
+      blob: adee36d80183abfc27471a8dacc48bd990f3ad6b
     - path: spec/contexts/file-transfer/model.yaml
-      blob: 50f15aecb887976d885d72523fdff6be78dcffcd
+      blob: e085ced64e5581e6c51dff571d23cb61361bab93
     - path: spec/contexts/line/model.yaml
-      blob: 0c56b17eadb9ca201e804f7dd8f31549465cf9ed
+      blob: 78550ea2eda91ffd53f7160dba4271dc57ad099f
     - path: spec/contexts/permission/model.yaml
-      blob: 8969e0214200e2318ef069a8fa88cb98d883ce84
+      blob: 3f72d165b49e626892df862072445cfd741495f1
     - path: spec/contexts/port-forward/model.yaml
-      blob: f71b8ebcbfb7d436e5a7e18551509aeecc3d99f9
+      blob: 0e63024b6534ec85895a098bc1843fae746b83a0
     - path: spec/contexts/remote-exec/model.yaml
-      blob: 3341689870008a179366c4a46e683aacd366ac6c
+      blob: d9758fa858ef8c757f40fab365b33fb6e8e10c41
     - path: spec/contexts/self-update/model.yaml
-      blob: 8fee1634ff167d396cc5bb235ba8deb88c32d68d
+      blob: 3a1fecf328264f05900d8bffb892b75eb84bddad
     - path: spec/contexts/transport/model.yaml
-      blob: 82d4be8c4edba7bf83ab54a18a3fda25647c44cd
+      blob: 0f6fca9499bad163ce6611c987adb50262219427
     - path: spec/field.yaml
       blob: 078c3f8bbc4c02060125b39e0cb589c7603b8f83
     - path: spec/flows/FLOW-0001-EXIT-STATUS.yaml
-      blob: 1c9ce348282e5616f289ea70f385c13ab7fc0972
+      blob: b3609816c2e2aeb59c61dc125a18bf858d8e2b03
     - path: spec/flows/FLOW-0002-GRANT.yaml
-      blob: 019e3d99d03d5d58e87a5461eca79649dac56b48
+      blob: 8f2f674ed8c4cdd27713a56437fa9a8d3cd6771f
     - path: spec/flows/FLOW-0003-OUTPUT-TEXT.yaml
-      blob: cf843e79ef6f1d91fdb97eb4028ecb3d5b161955
+      blob: 818887c90c632d530a135ac38ba8831fcfff2a7e
     - path: spec/flows/FLOW-0004-LISTING-TIME.yaml
-      blob: 288e40004770fa7596b0d0f7cef0893f0940cc5d
+      blob: 2f04574998308e45964dfcc61fd90089397d5326
     - path: spec/flows/FLOW-0005-CONFIRM-CODE.yaml
-      blob: 3aab23ca850175cf024db7964424df7ce988bfa4
+      blob: 7c1af8a99a014b27e923063bfe3571112b612399
     - path: spec/laws.yaml
       blob: 02848945cf42a909b3260485b821af1bc9a076d5
     - path: spec/strategic/context-map.yaml
-      blob: 1b6b6d3cb08f9583e5404c87d2e1cde0d6342612
+      blob: ab1ab19b6b0a4ab8e522f63859adb671f70ac601
     - path: spec/strategic/glossary.yaml
-      blob: 5b75487cb92dd2356748debad4768bc53a4e3cd6
+      blob: 6b69f2a1f1dcf0381633852d1b51746a236fb4b6
 reviews:
     - reviewer: spec-reviewer
-      findings:
-          - summary: self-update は Ctrl-C を自分で扱わない（4 回目の指摘）
-            at: spec/contexts/console/model.yaml
-            resolution: false_positive
-            reason: cmd/naisen/selfupdate.go の 75〜78 行が interrupts() を使い、1 回目で取り消し 2 回目で 130 になる。5 回目のレビューでも誤りと確かめた
+      findings: []
     - reviewer: domain-reviewer
       findings:
-          - summary: モデルの名前（OutgoingCall・Execution・Transfer など）と「着信側」が用語集に無い
+          - summary: モデルの中だけの名前（OutgoingCall・Execution・NumberReservation・TransferStats など）が用語集に無い
             at: spec/strategic/glossary.yaml
             resolution: declined
-            reason: 用語集は審査済みで、直すと戦略設計の審査がやり直しになる。対応を spec/detail/model.md に書き、次に戦略設計を変えるときに用語集へ移す
+            reason: 業務の言葉ではなくモデルの中だけの名前なので、対応を spec/detail/model.md の「言葉の書き分け」に書いた
+          - summary: 視野の説明の「コンテナの中なら 0.0.0.0」に、--auto の条件が無い
+            at: spec/field.yaml:38
+            resolution: declined
+            reason: 視野外の範囲の説明で、検査する範囲は変わらない。正しい決まりは POL-0101・ADR-0002 にある。次に視野を変えるときに直す（spec/detail/model.md）
     - reviewer: flow-reviewer
       findings:
-          - summary: E2E-0001 の 255 の括弧に、電話を選べない・制御ソケットにつなげない・受ける側の naisen の失敗が無い
-            at: spec/flows/FLOW-0001-EXIT-STATUS.yaml
+          - summary: 「」に引いた画面の文のコロンが全角で、画面の半角と違う
+            at: spec/contexts/port-forward/model.yaml
             resolution: declined
-            reason: 値は POL-0302・INV-0301 に書いた。流れは審査済みなので、次に戦略設計を変えるときに足す（spec/detail/model.md）
-          - summary: E2E-0003 に、半角カナだけの出力が直されずに届きうる外れが無い
-            at: spec/flows/FLOW-0003-OUTPUT-TEXT.yaml
-            resolution: declined
-            reason: 人が「今まで通り保証しない」と答えた（STORY-0001 の問い）。流れの文には次に戦略設計を変えるときに足す（spec/detail/model.md）
+            reason: YAML で読み違えないよう全角で書き、読み替えの決まりを POL-0713 に 1 か所でまとめた
