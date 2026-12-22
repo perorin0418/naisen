@@ -41,7 +41,7 @@ terms:
   - term: 自動で取る
     code_name: AutoAnswer
     meanings:
-      - { context: line, definition: 着信の確かめをせずに受けること（--auto）。届く範囲を限るのは利用者の責任で、naisen は起動のときに ADR-0003 の知らせを必ず出すだけ }
+      - { context: line, definition: 着信の確かめをせずに受けること（--auto）。届く範囲を限るのは利用者の責任で、naisen は、起動のときの知らせと、受けるたびの相手の知らせ（ADR-0003）を必ず出すだけ }
   - term: 電話帳
     code_name: Directory
     meanings:
@@ -88,7 +88,7 @@ terms:
   - term: 終了コード
     code_name: ExitStatus
     meanings:
-      - { context: remote-exec, definition: 頼んだ run の結果の数。受ける側で実行したコマンドの終了コードのほか、断った 126・起動できない 127・取り消した 130・シグナルで終わった 143・出力を写し終えるのを待つのをやめたときと naisen の失敗の 255（FLOW-0001）。130 と、通話が無い・切れたときの 255 は頼む側が決める }
+      - { context: remote-exec, definition: 頼んだ run の結果の数。受ける側で実行したコマンドの終了コードのほか、断った 126・起動できない 127・取り消した 130・シグナルで終わった 143・出力を写し終えるのを待つのをやめたときと naisen の失敗の 255（FLOW-0001）。130 は、1 回目の Ctrl-C なら受ける側が止めて返し、2 回目の Ctrl-C なら頼む側がすぐに決める。通話が無い・切れたときの 255 は頼む側が決める }
   - term: 出力
     code_name: OutputText
     meanings:
@@ -104,7 +104,7 @@ terms:
   - term: 置き先
     code_name: Destination
     meanings:
-      - { context: file-transfer, definition: 送られたファイルを置く場所。既存のディレクトリならその中に元の名前で、そうでなければその名前で置く（cp と同じ）。展開は置き先の外に出ない }
+      - { context: file-transfer, definition: 送られたファイルを置く場所。既存のディレクトリならその中に元の名前で、そうでなければその名前で置く（cp と同じ）。展開は、置く場所の親ディレクトリ（置き先が既存のディレクトリなら、そのディレクトリ）の外に出ない }
   - term: 上書き
     code_name: Overwrite
     meanings:
@@ -112,7 +112,7 @@ terms:
   - term: 一覧
     code_name: Listing
     meanings:
-      - { context: file-transfer, definition: 1 つのディレクトリの 1 階層の中身。フォルダーが先、名前の順。項目ごとに名前・種類（ファイル・フォルダー・シンボリックリンク）・大きさ（ファイルだけ）・更新日時（UNIX 時刻の秒）と、ディレクトリの絶対パスと区切り文字 }
+      - { context: file-transfer, definition: 1 つのディレクトリの 1 階層の中身。フォルダーが先、名前の順。項目ごとに名前・種類（ファイル・フォルダー・シンボリックリンク）・大きさ（フォルダーとフォルダーを指すリンクは 0）・更新日時（UNIX 時刻の秒）と、ディレクトリの絶対パスと区切り文字 }
   - term: 転送
     code_name: Forward
     meanings:

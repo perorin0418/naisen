@@ -11,19 +11,19 @@ policies:
     rationale: 今の版のふるまいを残す。ホストで複数の koya と話していても、取り違えずに頼めるようにする。gui は通話の前から開けるようにする
   - id: POL-0703-CONTROL-SOCKET-OWNER-ONLY
     name: ControlSocketOwnerOnly
-    statement: 制御ソケットは <置き場所>/<番号>.sock に置く。置き場所は、NAISEN_SOCK_DIR があればそのディレクトリ（権限は確かめない。無ければ 0o700 で作る）。無ければ、もとのディレクトリ（Windows 以外は XDG_RUNTIME_DIR、それも無ければ一時ディレクトリ。Windows は一時ディレクトリ）の下の naisen-<ユーザー名>（名前の英数字・.・_・- 以外は _ に置き換え、取れなければ user）。置き場所のディレクトリが無ければ所有者だけ（0o700）で作り、既にあれば権限も所有者も確かめずに使う。ソケットは所有者だけ（0o600）。500 ms 以内につながる生きたソケットの番号は使わず、死んだソケットのファイルは消してから使う。電話が終わったら消す
+    statement: 制御ソケットは <置き場所>/<番号>.sock に置く。置き場所は、NAISEN_SOCK_DIR があればそのディレクトリ（権限は確かめない。無ければ 0o700 で作る）。無ければ、もとのディレクトリ（Windows 以外は XDG_RUNTIME_DIR、それも無ければ一時ディレクトリ。Windows は一時ディレクトリ）の下の naisen-<ユーザー名>（名前の英数字・.・_・- 以外は _ に置き換え、取れなければ user）。置き場所のディレクトリが無ければ所有者だけ（0o700）で作り、既にあれば権限も所有者も確かめずに使う。ソケットは所有者だけ（0o600）。Windows では、このパーミッションの指定で所有者だけには絞れない。500 ms 以内につながる生きたソケットの番号は使わず、死んだソケットのファイルは消してから使う。電話が終わったら消す
     rationale: 今の版のふるまい。ストーリー STORY-0001 から（隔離を保ったまま）。同じマシンのほかのユーザーが、通話中のプロセスに依頼を差し込みにくくする。既にあるディレクトリを確かめないことは、NAISEN_SOCK_DIR については人も「今どおり何もしない」と答えた（STORY-0001 の問い）
   - id: POL-0704-GUI-ACCESS
     name: GuiAccess
-    statement: gui の Web サーバーは 127.0.0.1 の空いているポートで待ち（ヘッダーを読む期限は 10 秒）、URL に暗号の乱数 16 バイトを 16 進にした合言葉（トークン）を付ける。すべての要求で Host が 127.0.0.1:ポート と同じかを確かめ、API とダウンロードは合言葉を定数時間で比べ、違えば 403（ページは合言葉が無くても返す）。ページと API の答えには Cache-Control の no-store を付け（ダウンロードと 403 には付けない）、ページには Referrer-Policy の no-referrer を付ける
+    statement: gui の Web サーバーは 127.0.0.1 の空いているポートで待ち（ヘッダーを読む期限は 10 秒）、URL に暗号の乱数 16 バイトを 16 進にした合言葉（トークン）を付ける。ページ・API・ダウンロードの要求で Host が 127.0.0.1:ポート と同じかを確かめ、API とダウンロードは合言葉を定数時間で比べ、違えば 403（ページは合言葉が無くても返す）。ページと API の答えには Cache-Control の no-store を付け（ダウンロードと 403 には付けない）、ページには Referrer-Policy の no-referrer を付ける
     rationale: 今の版のふるまいを残す。同じマシンのほかのプログラムや、ブラウザーで開いたほかのページから、gui を通して相手のファイルを読めないようにする
   - id: POL-0705-GUI-LIFETIME
     name: GuiLifetime
-    statement: gui は --line・--dir（既定は .）・--no-open を受ける。ウィンドウは、アプリモード（--app）のブラウザーで開く。Windows は Edge・Chrome、macOS は Edge・Chrome・Chromium を決まった場所から、ほかの OS は microsoft-edge・google-chrome・chromium・chromium-browser を PATH から、この順に探す。無ければ既定のブラウザー。起動できなければ次の候補へ進み、どれもだめなら URL を開くよう促す。Windows でも macOS でもなく、DISPLAY も WAYLAND_DISPLAY も無ければ開かずに URL を出す。Ctrl-C か、ウィンドウを閉じた知らせの後 5 秒を超えて要求が来ないときだけ終わる。知らせの後に API かダウンロードの要求が来たら、閉じた扱いを取り消す（ページの要求は数えない）。電話のプロセスが終わっても終わらない
+    statement: gui は --line・--dir（既定は .）・--no-open を受ける。ウィンドウは、アプリモード（--app）のブラウザーで開く。Windows は環境変数 ProgramFiles(x86)・ProgramFiles・LocalAppData の場所をこの順に見て、それぞれの中で Edge・Chrome の順に、macOS は /Applications の Edge・Chrome・Chromium の順に、ほかの OS は PATH の microsoft-edge・google-chrome・chromium・chromium-browser の順に探す。無ければ既定のブラウザー。起動できなければ次の候補へ進み、どれもだめなら URL を開くよう促す。Windows でも macOS でもなく、DISPLAY も WAYLAND_DISPLAY も無ければ開かずに URL を出す。Ctrl-C か、ウィンドウを閉じた知らせの後 5 秒を超えて要求が来ないときだけ終わる。知らせの後に API かダウンロードの要求が来たら、閉じた扱いを取り消す（ページの要求は数えない）。処理中の要求は見ないので、送受信の途中でも終わり、その送受信は途中で切れる。電話のプロセスが終わっても終わらない
     rationale: 今の版のふるまいを残す。最小化しても終わらず、閉じれば終わるようにする
   - id: POL-0706-INTERRUPT
     name: Interrupt
-    statement: 単発コマンドの run・send・get は、1 回目の Ctrl-C で依頼を取り消し（run は remote-exec の取り消しの値 130、send・get は失敗の 1 で終わる）、2 回目ですぐ 130 で終わる。self-update も、1 回目で取得を取り消して失敗の 1、2 回目ですぐ 130 で終わる。ls・hangup・forward・status・list は Ctrl-C を自分で扱わず、シグナルで終わる（Unix のシェルからは 130）。端末の無い通話中の電話（待ち受け・発信とも）の Ctrl-C は電話を切る。Ctrl-C を自分で扱うところでは、SIGTERM も同じに扱う。対話プロンプトの Ctrl-C は、実行中の run・send・get があれば取り消し（ls は知らせを出すだけで、終わるまで待つ）、無ければ「（電話を切るには bye）」と出すだけ
+    statement: 単発コマンドの run・send・get は、1 回目の Ctrl-C で依頼を取り消し（run は受ける側が返した値（止めたなら 130）、send・get は失敗の 1 で終わる）、2 回目ですぐ 130 で終わる。self-update も、1 回目で取得を取り消して失敗の 1（取得が終わった後なら効かず、置き換えて 0）、2 回目ですぐ 130 で終わる。ls・hangup・forward・status・list は Ctrl-C を自分で扱わず、シグナルで終わる（Unix のシェルからは 130）。端末の無い通話中の電話（待ち受け・発信とも）の Ctrl-C は電話を切る。Ctrl-C を自分で扱うところでは、SIGTERM も同じに扱う。対話プロンプトの Ctrl-C は、実行中の run・send・get があれば取り消し（ls は知らせを出すだけで、終わるまで待つ）、無ければ「（電話を切るには bye）」と出すだけ
     rationale: 今の版のふるまいを残す。うっかり電話を切らないようにし、止まらない依頼は強く止められるようにする。run の取り消しの値は remote-exec が決め（POL-0302）、それ以外の値は操作口が決める（POL-0708）
   - id: POL-0707-PEER-NOTICE
     name: PeerNotice
@@ -53,17 +53,21 @@ policies:
     rationale: 今の版のふるまいを残す。FLOW-0002 の、画面の無い側が限りを見る場所
   - id: POL-0710-REPL
     name: Repl
-    statement: 対話プロンプトは「naisen(番号)> 」を出し、run・send・get・ls・status・gui・help（?）・bye（exit・quit・hangup）を受ける。入力の終わり（Ctrl-D）でも切る。forward は無い。send・get・ls の引数は ' と " で囲め、\ は ' の外で次の 1 文字をそのまま入れる（' の中ではただの文字、行の末尾の \ は捨てる。閉じていない引用符は誤り）。知らないコマンドは「知らないコマンドです」。相手が切ったら抜ける。send・get の -f は最初の引数のときだけ効き、ls に --json は無い。gui は、自分の番号を --line で渡して、自分の実行ファイルを別のプロセスグループで起動する
+    statement: 対話プロンプトは、標準入力が端末のときだけ「naisen(番号)> 」を出す。端末でなければ標準入力を読まず、案内を出して通話だけを続ける（待ち受け・発信とも）。run・send・get・ls・status・gui・help（?）・bye（exit・quit・hangup）を受ける。入力の終わり（Ctrl-D）でも切る。forward は無い。send・get・ls の引数は ' と " で囲め、\ は ' の外で次の 1 文字をそのまま入れる（' の中ではただの文字、行の末尾の \ は捨てる。閉じていない引用符は誤り）。知らないコマンドは「知らないコマンドです」。相手が切ったら抜ける。send・get の -f は最初の引数のときだけ効き、ls に --json は無い。gui は、自分の番号を --line で渡して、自分の実行ファイルを別のプロセスグループで起動する
     rationale: 今の版のふるまいを残す
   - id: POL-0711-COMMAND-LINE
     name: CommandLine
-    statement: 最初の引数で call・run・send・get・ls・gui・forward・list・status・hangup・self-update・listen・version（--version）・help（-h・--help）に分け、それ以外は待ち受けの引数として扱う。フラグは最初の位置引数より前に書く。起動のたびに self-update の後片付け（INV-0803）を呼ぶ。self-update で置き換えた後、このマシンで動いている電話（制御ソケット）があれば、起動し直すよう知らせる
+    statement: 最初の引数で call・run・send・get・ls・gui・forward・list・status・hangup・self-update・listen・version（--version）・help（-h・--help）に分け、それ以外は待ち受けの引数として扱う。フラグは最初の位置引数より前に書く。起動のたびに self-update の後片付け（INV-0803）を呼ぶ。self-update で置き換えた後、このマシンで動いている電話（制御ソケット）があれば、起動し直すよう標準出力に知らせる。naisen version は「naisen <版>」を出し、版はビルドで埋め込んだ値、無ければ Go のビルド情報の版、それも無ければ (devel)（self-update が比べる今の版も同じ）。naisen help に知らない名前を付けると、全体の使い方を出して 0
     rationale: 今の版のふるまいを残す
   - id: POL-0712-OUTPUT-PLACE
     name: OutputPlace
-    statement: 結果は標準出力に、知らせと案内は標準エラー出力に出す。標準出力に出すのは、run の標準出力、ls の一覧と --json、status、version、help、self-update の結果。標準エラー出力に出すのは、ls の「相手側 <パス>」の見出し、list の表と案内、send・get の結果、対話プロンプト、「naisen:」で始まる知らせ、相手からの依頼の知らせ
+    statement: |
+      - 標準出力：run の標準出力と ls の一覧（単発コマンドと対話プロンプトの両方）。単発コマンドの status（動いている電話が無いときの文も）・version・help（-h・--help を含む）・self-update の結果と、起動中の電話を起動し直す知らせ
+      - 標準エラー出力：run の標準エラー出力、ls の見出し「相手側 <パス>：」（--json では出さない）、list の表と案内、send・get の結果、着信の確かめの画面、対話プロンプトとその status・help・使い方・「（終了コード N）」・知らないコマンドの知らせ、引数の数を誤ったときの使い方、self-update の取得中の知らせ、「naisen：」で始まる知らせと誤り、相手からの依頼の知らせ
+      - 知らせ（誤りを除く）と相手からの依頼の知らせは、行の先頭に復帰文字（CR）を付ける。誤りの「naisen：」には付けない
+      - naisen ls の画面の 1 行は「日時・大きさ・名前」で、フォルダーの名前の後ろに /、リンクには @ を付ける（フォルダーを指すリンクは /@）。--json は字下げ 2 の JSON で、名前は INV-0608 の一覧と同じ
     rationale: 今の版のふるまい。スクリプトが標準出力だけを読む
   - id: POL-0713-QUOTED-TEXT
     name: QuotedText
-    statement: この設計書で「」に引いた画面の文の全角のコロンは、画面では半角のコロンと空白 1 つ
+    statement: この設計書で画面の文として引いたもの（「」の中と、← で始まる文）の全角のコロンは、画面では半角のコロンと空白 1 つ
     rationale: AI が決めた：設計書の形（YAML）で、半角のコロンと空白を文の中に書くと読み違えるため、全角で書いて、対応をここにまとめる
