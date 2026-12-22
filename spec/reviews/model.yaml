@@ -1,0 +1,63 @@
+format: sdh/review@1
+bundle: model
+round: 1
+at: "2026-12-22T00:57:26Z"
+tool_version: 0.9.4
+files:
+    - path: spec/contexts/console/model.yaml
+      blob: a9f5ee888f2e000dcd1df692e4242fe5e4ae155a
+    - path: spec/contexts/file-transfer/model.yaml
+      blob: 50f15aecb887976d885d72523fdff6be78dcffcd
+    - path: spec/contexts/line/model.yaml
+      blob: 0c56b17eadb9ca201e804f7dd8f31549465cf9ed
+    - path: spec/contexts/permission/model.yaml
+      blob: 8969e0214200e2318ef069a8fa88cb98d883ce84
+    - path: spec/contexts/port-forward/model.yaml
+      blob: f71b8ebcbfb7d436e5a7e18551509aeecc3d99f9
+    - path: spec/contexts/remote-exec/model.yaml
+      blob: 3341689870008a179366c4a46e683aacd366ac6c
+    - path: spec/contexts/self-update/model.yaml
+      blob: 8fee1634ff167d396cc5bb235ba8deb88c32d68d
+    - path: spec/contexts/transport/model.yaml
+      blob: 82d4be8c4edba7bf83ab54a18a3fda25647c44cd
+    - path: spec/field.yaml
+      blob: 078c3f8bbc4c02060125b39e0cb589c7603b8f83
+    - path: spec/flows/FLOW-0001-EXIT-STATUS.yaml
+      blob: 1c9ce348282e5616f289ea70f385c13ab7fc0972
+    - path: spec/flows/FLOW-0002-GRANT.yaml
+      blob: 019e3d99d03d5d58e87a5461eca79649dac56b48
+    - path: spec/flows/FLOW-0003-OUTPUT-TEXT.yaml
+      blob: cf843e79ef6f1d91fdb97eb4028ecb3d5b161955
+    - path: spec/flows/FLOW-0004-LISTING-TIME.yaml
+      blob: 288e40004770fa7596b0d0f7cef0893f0940cc5d
+    - path: spec/flows/FLOW-0005-CONFIRM-CODE.yaml
+      blob: 3aab23ca850175cf024db7964424df7ce988bfa4
+    - path: spec/laws.yaml
+      blob: 02848945cf42a909b3260485b821af1bc9a076d5
+    - path: spec/strategic/context-map.yaml
+      blob: 1b6b6d3cb08f9583e5404c87d2e1cde0d6342612
+    - path: spec/strategic/glossary.yaml
+      blob: 5b75487cb92dd2356748debad4768bc53a4e3cd6
+reviews:
+    - reviewer: spec-reviewer
+      findings:
+          - summary: self-update は Ctrl-C を自分で扱わない（4 回目の指摘）
+            at: spec/contexts/console/model.yaml
+            resolution: false_positive
+            reason: cmd/naisen/selfupdate.go の 75〜78 行が interrupts() を使い、1 回目で取り消し 2 回目で 130 になる。5 回目のレビューでも誤りと確かめた
+    - reviewer: domain-reviewer
+      findings:
+          - summary: モデルの名前（OutgoingCall・Execution・Transfer など）と「着信側」が用語集に無い
+            at: spec/strategic/glossary.yaml
+            resolution: declined
+            reason: 用語集は審査済みで、直すと戦略設計の審査がやり直しになる。対応を spec/detail/model.md に書き、次に戦略設計を変えるときに用語集へ移す
+    - reviewer: flow-reviewer
+      findings:
+          - summary: E2E-0001 の 255 の括弧に、電話を選べない・制御ソケットにつなげない・受ける側の naisen の失敗が無い
+            at: spec/flows/FLOW-0001-EXIT-STATUS.yaml
+            resolution: declined
+            reason: 値は POL-0302・INV-0301 に書いた。流れは審査済みなので、次に戦略設計を変えるときに足す（spec/detail/model.md）
+          - summary: E2E-0003 に、半角カナだけの出力が直されずに届きうる外れが無い
+            at: spec/flows/FLOW-0003-OUTPUT-TEXT.yaml
+            resolution: declined
+            reason: 人が「今まで通り保証しない」と答えた（STORY-0001 の問い）。流れの文には次に戦略設計を変えるときに足す（spec/detail/model.md）
