@@ -1,0 +1,154 @@
+format: sdh/feature@1
+id: FEAT-0008-COMMANDS
+title: "端末と別の端末から使う"
+purpose: "コンテナの中の開発者が対話で、Claude Code とスクリプトが 1 回ずつのコマンドで、同じ通話を使えるようにする"
+stories: [STORY-0001]
+requirements:
+  - id: REQ-0008-01-CHOOSE
+    ears: "単発コマンドを実行したとき、システムは --line、NAISEN_LINE、ただ 1 つの通話中の電話の順で、使う電話を選ばなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。複数の koya と話していても取り違えない"
+    touches:
+      context: console
+      elements: [POL-0702-LINE-CHOICE]
+  - id: REQ-0008-02-SOCKET
+    ears: "電話を起動したとき、システムは所有者だけが使える制御ソケットを作り、終わったら消さなければならない"
+    rationale: "ストーリー STORY-0001 から（隔離を保ったまま）"
+    touches:
+      context: console
+      elements: [POL-0703-CONTROL-SOCKET-OWNER-ONLY]
+  - id: REQ-0008-03-STATUS
+    ears: "naisen status を実行したとき、システムは電話ごとの状態を標準出力に出さなければならない"
+    rationale: "FLOW-0002 から。画面の無い側が限りを見る"
+    touches:
+      context: console
+      elements: [POL-0709-STATUS]
+  - id: REQ-0008-04-REPL
+    ears: "標準入力が端末の電話で通話が始まったとき、システムは対話プロンプトを出し、入力した行を依頼として扱わなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
+    touches:
+      context: console
+      elements: [POL-0710-REPL, POL-0706-INTERRUPT]
+  - id: REQ-0008-05-NOTTY
+    ears: "標準入力が端末でない発信側で通話が始まったとき、システムは標準入力を読まずに通話を続けなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。バックグラウンドで発信しておき、単発コマンドで使う"
+    touches:
+      context: console
+      elements: [POL-0710-REPL]
+  - id: REQ-0008-06-PLACE
+    ears: "コマンドの結果を出すとき、システムは結果を標準出力に、知らせと誤りを標準エラー出力に出さなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。スクリプトが標準出力だけを読む"
+    touches:
+      context: console
+      elements: [POL-0712-OUTPUT-PLACE, POL-0711-COMMAND-LINE, POL-0708-EXIT-CODES]
+  - id: REQ-0008-07-DOCS
+    ears: "naisen のコマンドの書き方を文書に書くとき、システムの README と Claude Code のプラグインの SKILL.md は、naisen help にあるサブコマンドとフラグだけを使わなければならない"
+    rationale: "STORY-0001 の問い（プラグインも残す）と strategy.md から。Claude Code が、無いコマンドを使わないようにする"
+    touches:
+      context: console
+      elements: [POL-0711-COMMAND-LINE]
+acceptance:
+  - id: AC-0008-01-CHOOSE
+    requirement: REQ-0008-01-CHOOSE
+    given: "番号 40 と 41 の電話が、別の相手と通話中である"
+    when: "naisen run --line 40 pwd と、NAISEN_LINE=41 の naisen run pwd を実行する"
+    then: "それぞれの相手の作業ディレクトリが出る"
+  - id: AC-0008-02-CHOOSE
+    requirement: REQ-0008-01-CHOOSE
+    given: "番号 40 と 41 の電話が通話中である"
+    when: "naisen run true と、NAISEN_LINE=41 で naisen run --line 0 true を実行する"
+    then: "どちらも「--line 番号 で選んでください」が出て、終了コード 255 になる"
+  - id: AC-0008-03-CHOOSE
+    requirement: REQ-0008-01-CHOOSE
+    given: "待ち受け中で通話していない番号 40 の電話だけがある"
+    when: "naisen send --line 40 a.txt、naisen send --line 41 a.txt、naisen send a.txt を実行する"
+    then: "終了コードが順に 1、255、255 になる"
+  - id: AC-0008-04-SOCKET
+    requirement: REQ-0008-02-SOCKET
+    given: "NAISEN_SOCK_DIR が無いディレクトリ S を指している"
+    when: "naisen --number 40 --auto を起動し、SIGINT で終える"
+    then: "起動中は S が 0o700、S/40.sock が 0o600 で、終わると 40.sock が無い"
+  - id: AC-0008-05-SOCKET
+    requirement: REQ-0008-02-SOCKET
+    given: "NAISEN_SOCK_DIR が 0o755 のディレクトリ S を指している"
+    when: "naisen --auto を起動する"
+    then: "起動し、S は 0o755 のままである"
+  - id: AC-0008-06-SOCKET
+    requirement: REQ-0008-02-SOCKET
+    given: "NAISEN_SOCK_DIR が無く、XDG_RUNTIME_DIR が R である"
+    when: "naisen --number 40 --auto を起動する"
+    then: "R/naisen-<ユーザー名>/40.sock ができる"
+  - id: AC-0008-07-SOCKET
+    requirement: REQ-0008-02-SOCKET
+    given: "SIGKILL で止めた番号 40 の電話のソケットのファイルが残っている"
+    when: "naisen --number 40 --auto を起動する"
+    then: "番号 40 で起動する"
+  - id: AC-0008-08-STATUS
+    requirement: REQ-0008-03-STATUS
+    given: "番号 40 の電話が通話中で、41 が待ち受け中である"
+    when: "naisen status、naisen status --line 41、NAISEN_LINE=41 の naisen status を実行する"
+    then: "1 つ目に 40 の「通話中」・相手・両側の作業ディレクトリ・両側のできることと、41 の「番号 41（待ち受け、通話していない）」が出て、残りには 41 だけが出て、終了コード 0 になる"
+  - id: AC-0008-09-STATUS
+    requirement: REQ-0008-03-STATUS
+    given: "電話が無い"
+    when: "naisen status を実行する"
+    then: "標準出力に「このマシンで動いている naisen はありません」が出て、終了コード 1 になる"
+  - id: AC-0008-10-STATUS
+    requirement: REQ-0008-03-STATUS
+    given: "番号 40 の電話だけがある"
+    when: "naisen status --line 41 を実行する"
+    then: "標準出力は空で、標準エラー出力に文が出て、終了コード 1 になる"
+  - id: AC-0008-11-REPL
+    requirement: REQ-0008-04-REPL
+    given: "対話プロンプトが出ている"
+    when: "run echo hi、run exit 3、run -C / pwd、nope を順に入力する"
+    then: "hi、「（終了コード 3）」、相手側の誤り、「知らないコマンドです」が出る"
+  - id: AC-0008-12-REPL
+    requirement: REQ-0008-04-REPL
+    given: "こちらに「a b.txt」があり、対話プロンプトが出ている"
+    when: "send 'a b.txt'、send -f \"a b.txt\"、ls を順に入力する"
+    then: "1 つ目と 2 つ目で相手側に「a b.txt」が置かれ、一覧に「a b.txt」が出る"
+  - id: AC-0008-13-REPL
+    requirement: REQ-0008-04-REPL
+    given: "対話プロンプトが出ている"
+    when: "Ctrl-C を入力し、run sleep 60 の実行中に Ctrl-C を入力する"
+    then: "1 回目は「電話を切るには bye」が出て通話が続き、2 回目は sleep が止まって通話が続く"
+  - id: AC-0008-14-REPL
+    requirement: REQ-0008-04-REPL
+    given: "対話プロンプトが出ている発信側が 4 つある"
+    when: "bye、exit、quit、hangup をそれぞれに入力する"
+    then: "どれも電話が切れ、終了コード 0 で終わる"
+  - id: AC-0008-15-REPL
+    requirement: REQ-0008-04-REPL
+    given: "--allow get の内線に、端末からかけている"
+    when: "run true を入力する"
+    then: "「naisen: 」で始まる断りの文が出て、「（終了コード」は出ない"
+  - id: AC-0008-16-NOTTY
+    requirement: REQ-0008-05-NOTTY
+    given: "--auto の内線がある"
+    when: "naisen call < /dev/null をバックグラウンドで実行し、naisen run echo ok を実行して、naisen call に SIGINT を送る"
+    then: "ok が出て、SIGINT で通話が切れ、naisen call は終了コード 0 で終わる"
+  - id: AC-0008-17-PLACE
+    requirement: REQ-0008-06-PLACE
+    given: "環境がどうであっても"
+    when: "naisen version、naisen --version、naisen help、naisen -h、naisen help run、naisen help nope を実行する"
+    then: "どれも標準出力に出て、標準エラー出力は空で、終了コード 0 になる"
+  - id: AC-0008-18-PLACE
+    requirement: REQ-0008-06-PLACE
+    given: "環境がどうであっても"
+    when: "naisen run -h と naisen listen -h を実行する"
+    then: "前者は標準出力に使い方が出て終了コード 2、後者は標準出力が空で終了コード 2 になる"
+  - id: AC-0008-19-PLACE
+    requirement: REQ-0008-06-PLACE
+    given: "--auto の内線がある"
+    when: "起動の知らせと、naisen run true を実行したときの知らせを、標準エラー出力から読む"
+    then: "「naisen: 」の知らせと「← 」の知らせの行の先頭に、復帰文字がある"
+  - id: AC-0008-20-PLACE
+    requirement: REQ-0008-06-PLACE
+    given: "通話中である"
+    when: "naisen hangup x y と naisen status x を実行する"
+    then: "余分な引数は無視され、終了コード 0 になる"
+  - id: AC-0008-21-DOCS
+    requirement: REQ-0008-07-DOCS
+    given: "README.md と skills/naisen/SKILL.md がある"
+    when: "コードの囲みの中の naisen のコマンドを取り出し、サブコマンドと -- で始まるフラグを naisen help の出力と比べる"
+    then: "どれも naisen help に載っている"

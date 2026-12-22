@@ -1,0 +1,86 @@
+format: sdh/feature@1
+id: FEAT-0010-UPDATE
+title: "naisen を更新する"
+purpose: "ホストとコンテナの両方に naisen を入れている開発者が、同じ新しい版にそろえられるようにする。壊れたファイルで使えなくなることは避ける"
+stories: [STORY-0001]
+requirements:
+  - id: REQ-0010-01-CHECK
+    ears: "naisen self-update --check を実行したとき、システムは置き換えずに、更新があるかを終了コードで知らせなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。スクリプトが更新の要否を判断する"
+    touches:
+      context: self-update
+      elements: [Update, INV-0804-CHECK-EXIT]
+  - id: REQ-0010-02-REPLACE
+    ears: "naisen self-update を実行したとき、システムは、取ったファイルの SHA-256 が合うときだけ、実行中のファイルを置き換えなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。壊れたファイルで置き換えない"
+    touches:
+      context: self-update
+      elements: [Update, INV-0802-CHECKSUM-MUST-MATCH, INV-0803-SAFE-REPLACE, POL-0801-SOURCE]
+  - id: REQ-0010-03-VERSION
+    ears: "同じ版か、今の版より古い最新版しか無いとき、システムは -f か --version の指定が無ければ置き換えてはならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。手元の新しい版を古い版で上書きしない"
+    touches:
+      context: self-update
+      elements: [Update, INV-0805-VERSION-COMPARE]
+  - id: REQ-0010-04-ASSET
+    ears: "リリースのファイルを作るとき、システムのビルドスクリプトは、self-update が探す名前と形で作らなければならない"
+    rationale: "INV-0801 から。スクリプトと self-update の約束"
+    touches:
+      context: self-update
+      elements: [Update, INV-0801-ASSET-CONTRACT]
+acceptance:
+  - id: AC-0010-01-CHECK
+    requirement: REQ-0010-01-CHECK
+    given: "版 v1.2.3 としてビルドした naisen と、最新版が v1.2.3、v1.2.4、v1.2.2 のそれぞれの取得元がある"
+    when: "naisen self-update --check を実行する"
+    then: "終了コードが順に 0、1、0 になり、実行ファイルは変わらない"
+  - id: AC-0010-02-CHECK
+    requirement: REQ-0010-01-CHECK
+    given: "版の無い（(devel)）naisen と、最新版 v1.2.3 の取得元がある"
+    when: "naisen self-update --check を実行する"
+    then: "終了コード 1 になる"
+  - id: AC-0010-03-CHECK
+    requirement: REQ-0010-01-CHECK
+    given: "checksums.txt の無い取得元がある"
+    when: "naisen self-update --check を実行する"
+    then: "終了コード 1 になる"
+  - id: AC-0010-04-REPLACE
+    requirement: REQ-0010-02-REPLACE
+    given: "版 v1.2.3 の naisen を、リンク n から指している。取得元の最新版は v1.2.4 で、ダウンロードは転送（302）を返す"
+    when: "n self-update を実行する"
+    then: "終了コード 0 になり、リンクはそのままで、リンク先が v1.2.4 になり、実行の権限がある"
+  - id: AC-0010-05-REPLACE
+    requirement: REQ-0010-02-REPLACE
+    given: "配布ファイルの中身が checksums.txt と合わない取得元と、該当する行の SHA-256 が読めない取得元がある"
+    when: "naisen self-update を実行する"
+    then: "どちらも終了コード 1 になり、実行ファイルが変わらず、一時のファイルが残らない"
+  - id: AC-0010-06-REPLACE
+    requirement: REQ-0010-02-REPLACE
+    given: "版 v1.2.3 の naisen と、電話が 1 つある。取得元の最新版は v1.2.4 である"
+    when: "naisen self-update を実行する"
+    then: "標準出力に「起動中の電話が 1 つあります」が出る"
+  - id: AC-0010-07-VERSION
+    requirement: REQ-0010-03-VERSION
+    given: "版 v1.2.3 の naisen と、最新版が v1.2.3 の取得元がある"
+    when: "naisen self-update と naisen self-update -f を実行する"
+    then: "どちらも終了コード 0 で、前者は変わらず、後者は置き換わる"
+  - id: AC-0010-08-VERSION
+    requirement: REQ-0010-03-VERSION
+    given: "版 v1.2.3 の naisen と、最新版が v1.2.2 の取得元がある"
+    when: "naisen self-update と naisen self-update --version 1.2.2 を実行する"
+    then: "前者は変わらず、後者は v1.2.2 になる"
+  - id: AC-0010-09-VERSION
+    requirement: REQ-0010-03-VERSION
+    given: "環境がどうであっても"
+    when: "naisen self-update x と naisen self-update --bad を実行する"
+    then: "どちらも終了コード 2 になる"
+  - id: AC-0010-10-ASSET
+    requirement: REQ-0010-04-ASSET
+    given: "Go がある"
+    when: "scripts/build-release.sh v9.9.9 で作ったものを取得元として配り、版 v1.2.3 の naisen で naisen self-update を実行する"
+    then: "naisen version が「naisen v9.9.9」になる"
+  - id: AC-0010-11-ASSET
+    requirement: REQ-0010-04-ASSET
+    given: "scripts/build-release.sh v9.9.9 で作ったものがある"
+    when: "ファイルの名前を見る"
+    then: "linux・darwin・windows と amd64・arm64 の 6 つがあり、windows は .zip、ほかは .tar.gz で、どれも checksums.txt の SHA-256 と合う"

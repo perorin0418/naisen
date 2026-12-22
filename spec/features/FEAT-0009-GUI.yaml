@@ -1,0 +1,117 @@
+format: sdh/feature@1
+id: FEAT-0009-GUI
+title: "ウィンドウでファイルをやり取りする"
+purpose: "画面のある側（主にホスト）の利用者が、コマンドを打たずに、一覧を見ながらファイルをやり取りできるようにする"
+stories: [STORY-0001]
+requirements:
+  - id: REQ-0009-01-ACCESS
+    ears: "gui の Web サーバーが要求を受けたとき、システムは Host と合言葉が正しいものだけに答えなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。ほかのページやプログラムから相手のファイルを読ませない"
+    touches:
+      context: console
+      elements: [POL-0704-GUI-ACCESS]
+  - id: REQ-0009-02-BOTH
+    ears: "gui で項目を選んで送るか受け取るとき、システムは、表示しているディレクトリの間でやり取りし、項目ごとの結果を返さなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
+    touches:
+      context: file-transfer
+      elements: [Transfer, POL-0403-GUI-FILES]
+  - id: REQ-0009-03-DROP
+    ears: "gui にファイルがドロップされたとき、システムは最上位の項目ごとに相手側へ送り、項目ごとの結果を返さなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
+    touches:
+      context: file-transfer
+      elements: [Transfer, POL-0403-GUI-FILES]
+  - id: REQ-0009-04-DOWNLOAD
+    ears: "gui のウィンドウの外へ項目を受け取るとき、システムは、ファイルはそのまま、フォルダーは zip にして渡さなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
+    touches:
+      context: file-transfer
+      elements: [Transfer, POL-0403-GUI-FILES]
+  - id: REQ-0009-05-LIFETIME
+    ears: "gui のウィンドウを閉じた知らせが届いたとき、システムは、5 秒を超えて API の要求が来なければ終わらなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。最小化しただけでは終わらない"
+    touches:
+      context: console
+      elements: [POL-0705-GUI-LIFETIME, POL-0702-LINE-CHOICE]
+acceptance:
+  - id: AC-0009-01-ACCESS
+    requirement: REQ-0009-01-ACCESS
+    given: "naisen gui --no-open を起動し、標準エラー出力の URL を読んだ"
+    when: "その URL を開く"
+    then: "127.0.0.1 の URL に 32 文字の 16 進の t があり、ページが返り、Cache-Control が no-store、Referrer-Policy が no-referrer である"
+  - id: AC-0009-02-ACCESS
+    requirement: REQ-0009-01-ACCESS
+    given: "naisen gui が動いている"
+    when: "合言葉の無い /api/status、違う合言葉の /api/status、Host が evil.example のページと /api/status を要求する"
+    then: "どれも 403 になる"
+  - id: AC-0009-03-ACCESS
+    requirement: REQ-0009-01-ACCESS
+    given: "naisen gui が動いている"
+    when: "X-Naisen-Token のヘッダーで /api/status を、ヘッダーだけで /api/download を要求する"
+    then: "前者は 200 で Cache-Control が no-store、後者は 403 になる"
+  - id: AC-0009-04-BOTH
+    requirement: REQ-0009-02-BOTH
+    given: "こちら側に a.txt、相手側に b.txt があり、通話中である"
+    when: "/api/lls、/api/ls、/api/put、/api/get を要求する"
+    then: "一覧に a.txt と b.txt が出て、送ると相手側に a.txt、受け取るとこちら側に b.txt が置かれる"
+  - id: AC-0009-05-BOTH
+    requirement: REQ-0009-02-BOTH
+    given: "相手側に a.txt がある"
+    when: "/api/put で a.txt を、force なしと force=1 で送る"
+    then: "前者は 502 と error の JSON で中身が変わらず、後者は 200 で中身が変わる"
+  - id: AC-0009-06-BOTH
+    requirement: REQ-0009-02-BOTH
+    given: "通話していない電話がある"
+    when: "/api/status と /api/ls を要求する"
+    then: "status は 200 で inCall が偽、ls は 502 になる"
+  - id: AC-0009-07-DROP
+    requirement: REQ-0009-03-DROP
+    given: "相手側に x.txt があり、y.txt は無い"
+    when: "/api/upload に x.txt、y.txt、d/z.txt をまとめて送る"
+    then: "200 で、x.txt は ok が偽、y.txt と d は ok が真で返り、相手側に y.txt と d/z.txt が置かれる"
+  - id: AC-0009-08-DROP
+    requirement: REQ-0009-03-DROP
+    given: "通話中である"
+    when: "名前が ../x、/x、a:b の項目を、それぞれ y.txt と一緒に送る"
+    then: "どれも誤りになり、y.txt も置かれない"
+  - id: AC-0009-09-DROP
+    requirement: REQ-0009-03-DROP
+    given: "通話中である"
+    when: "ファイルの無い要求を送る"
+    then: "「空のフォルダーは送れません」を含む誤りになる"
+  - id: AC-0009-10-DOWNLOAD
+    requirement: REQ-0009-04-DOWNLOAD
+    given: "相手側に b.txt と、ファイル・空のディレクトリ・リンクを含む d がある"
+    when: "/api/download で b.txt と d を要求する"
+    then: "b.txt は同じ中身で返り、d は d.zip の名前の zip で返り、中にファイルと空のディレクトリがあり、リンクは無い"
+  - id: AC-0009-11-DOWNLOAD
+    requirement: REQ-0009-04-DOWNLOAD
+    given: "相手側に index.html がある"
+    when: "/api/download/index.html で要求する"
+    then: "中身は返らず、転送の応答（301）になる"
+  - id: AC-0009-12-LIFETIME
+    requirement: REQ-0009-05-LIFETIME
+    given: "naisen gui が動いている"
+    when: "/api/bye を送り、何も要求しない"
+    then: "5 秒を超え 10 秒以内に、終了コード 0 で終わる"
+  - id: AC-0009-13-LIFETIME
+    requirement: REQ-0009-05-LIFETIME
+    given: "naisen gui が動いている"
+    when: "/api/bye を送り、2 秒待って /api/status を要求する"
+    then: "10 秒たっても動いている"
+  - id: AC-0009-14-LIFETIME
+    requirement: REQ-0009-05-LIFETIME
+    given: "naisen gui が動いている"
+    when: "電話を終わらせて 8 秒待ち、SIGINT を送る"
+    then: "8 秒の間は動いていて、SIGINT で終了コード 0 になる"
+  - id: AC-0009-15-LIFETIME
+    requirement: REQ-0009-05-LIFETIME
+    given: "電話が無い"
+    when: "naisen gui --no-open、naisen gui --line 33 --no-open、naisen gui --dir 無い場所 --no-open を実行する"
+    then: "どれも終了コード 2 になる"
+  - id: AC-0009-16-LIFETIME
+    requirement: REQ-0009-05-LIFETIME
+    given: "通話していない電話が 1 つだけある"
+    when: "naisen gui --no-open を実行する"
+    then: "その電話で起動する"

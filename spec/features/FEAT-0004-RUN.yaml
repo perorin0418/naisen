@@ -1,0 +1,181 @@
+format: sdh/feature@1
+id: FEAT-0004-RUN
+title: "相手側でコマンドを実行する"
+purpose: "コンテナの中の開発者と Claude Code が、ホストにしかない道具を使い、その成否と出力で作業を進められるようにする"
+stories: [STORY-0001]
+requirements:
+  - id: REQ-0004-01-EXIT
+    ears: "naisen run が終わったとき、システムは、相手側の結果に応じた終了コードで終わらなければならない"
+    rationale: "FLOW-0001 の通しの約束。Claude Code とスクリプトが成否を判断する"
+    touches:
+      context: remote-exec
+      elements: [Execution, ExitStatus, INV-0301-EXIT-CODES]
+      flows: [FLOW-0001-EXIT-STATUS]
+  - id: REQ-0004-02-CANCEL
+    ears: "naisen run が 1 回目の Ctrl-C か SIGTERM を受けたとき、システムは相手側のコマンドをプロセスグループごと止め、2 回目ならすぐ 130 で終わらなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。相手側にプロセスを残さない"
+    touches:
+      context: remote-exec
+      elements: [Execution, INV-0305-STOP, POL-0302-REQUESTER]
+  - id: REQ-0004-03-DRAIN
+    ears: "コマンドが終わっても出力を写し終えられないとき、システムは 3 秒で待つのをやめ、コマンドが 0 で終わっていれば 255、0 以外ならその値で終わらなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
+    touches:
+      context: remote-exec
+      elements: [Execution, OutputText, INV-0305-STOP, INV-0303-OUTPUT-SEPARATE]
+      flows: [FLOW-0003-OUTPUT-TEXT]
+  - id: REQ-0004-04-OUTPUT
+    ears: "相手側のコマンドが出力したとき、システムは標準出力と標準エラー出力を分けたまま、出した順に届けなければならない"
+    rationale: "FLOW-0003 の通しの約束"
+    touches:
+      context: remote-exec
+      elements: [Execution, OutputText, INV-0303-OUTPUT-SEPARATE]
+      flows: [FLOW-0003-OUTPUT-TEXT]
+  - id: REQ-0004-05-ENCODE
+    ears: "受ける側が Windows でコードページが UTF-8 でないとき、システムは、正しい UTF-8 のまとまりはそのまま、それ以外はコードページの文字として UTF-8 に直さなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。ホストが Windows でも出力を読めるようにする"
+    touches:
+      context: remote-exec
+      elements: [Execution, OutputText, INV-0304-OUTPUT-CONVERT-WINDOWS-ONLY]
+      flows: [FLOW-0003-OUTPUT-TEXT]
+  - id: REQ-0004-06-STDIN
+    ears: "naisen run に -n が無く標準入力が端末でないとき、システムは標準入力を 1 バイトも変えずに相手側のコマンドに渡し、それ以外ならすぐに終わらせなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。パイプで渡すデータを壊さない"
+    touches:
+      context: remote-exec
+      elements: [Execution, InputText, INV-0302-STDIN-UNCHANGED]
+      flows: [FLOW-0003-OUTPUT-TEXT]
+  - id: REQ-0004-07-SHELL
+    ears: "run の依頼を受けたとき、システムは、引数を空白 1 つでつないだ 1 行を、NAISEN_SHELL か sh -c（Windows は cmd /C）で、指定した作業ディレクトリで実行しなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
+    touches:
+      context: remote-exec
+      elements: [Execution, ShellCommand, POL-0301-SHELL, POL-0302-REQUESTER]
+      flows: [FLOW-0001-EXIT-STATUS]
+  - id: REQ-0004-08-NOTICE
+    ears: "run の依頼を受けたとき、システムは受ける側の画面に、実行するコマンドか、断った理由を出さなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。受ける側の利用者が、自分のマシンで何が動いたかを知る"
+    touches:
+      context: remote-exec
+      elements: [Execution, POL-0303-NOTIFY-RECEIVER]
+acceptance:
+  - id: AC-0004-01-EXIT
+    requirement: REQ-0004-01-EXIT
+    given: "通話中である"
+    when: "naisen run で exit 0、exit 3、exit 255 を実行する"
+    then: "終了コードが順に 0、3、255 になる"
+  - id: AC-0004-02-EXIT
+    requirement: REQ-0004-01-EXIT
+    given: "通話中である"
+    when: "naisen run で kill -9 $$ と、sh -c \"kill -9 \\$\\$\"; exit $? を実行する"
+    then: "終了コードが順に 143、137 になる"
+  - id: AC-0004-03-EXIT
+    requirement: REQ-0004-01-EXIT
+    given: "通話中である"
+    when: "naisen run -C で、無いディレクトリを指定する"
+    then: "終了コード 127 になる"
+  - id: AC-0004-04-EXIT
+    requirement: REQ-0004-01-EXIT
+    given: "NAISEN_SHELL に無いプログラムを指定した内線と通話中である"
+    when: "naisen run true を実行する"
+    then: "終了コード 127 になる"
+  - id: AC-0004-05-EXIT
+    requirement: REQ-0004-01-EXIT
+    given: "通話中の電話が無い"
+    when: "naisen run true を実行する"
+    then: "終了コード 255 になる"
+  - id: AC-0004-06-EXIT
+    requirement: REQ-0004-01-EXIT
+    given: "通話中である"
+    when: "naisen run を引数なしで、naisen run --bad true と、naisen run -h を実行する"
+    then: "どれも終了コード 2 になる"
+  - id: AC-0004-07-EXIT
+    requirement: REQ-0004-01-EXIT
+    given: "通話中で、相手側のコマンドが動いている"
+    when: "相手の電話のプロセスを止める"
+    then: "終了コード 255 になる"
+  - id: AC-0004-08-CANCEL
+    requirement: REQ-0004-02-CANCEL
+    given: "naisen run で、子のプロセスを持つ sleep 60 を実行している"
+    when: "SIGINT を 1 回送る"
+    then: "終了コード 130 になり、相手側の子のプロセスも残らない"
+  - id: AC-0004-09-CANCEL
+    requirement: REQ-0004-02-CANCEL
+    given: "naisen run sleep 60 を実行している"
+    when: "SIGTERM を 1 回送る"
+    then: "終了コード 130 になり、相手側の sleep が残らない"
+  - id: AC-0004-10-CANCEL
+    requirement: REQ-0004-02-CANCEL
+    given: "naisen run で sleep 8 & exit 0 を実行していて、シェルは終わっている"
+    when: "SIGINT を 1 回送る"
+    then: "3 秒の待ちが終わると終了コード 130 になり、sleep は残っている"
+  - id: AC-0004-11-DRAIN
+    requirement: REQ-0004-03-DRAIN
+    given: "通話中である"
+    when: "naisen run で sleep 8 & exit 0 と、sleep 8 & exit 3 を実行する"
+    then: "どちらも 8 秒より早く終わり、終了コードが順に 255、3 になる"
+  - id: AC-0004-12-DRAIN
+    requirement: REQ-0004-03-DRAIN
+    given: "naisen run の出力を、6 秒間読まずに待つ読み手がいる"
+    when: "相手側で 1,060,000 バイト（1 MiB の枠より多い）を出して 0 で終わるコマンドを実行する"
+    then: "届く出力が 1,060,000 バイトより少なく、終了コード 255 になる"
+  - id: AC-0004-13-DRAIN
+    requirement: REQ-0004-03-DRAIN
+    given: "Linux で、naisen run の標準出力の読み手が、1 行読んで閉じる"
+    when: "相手側で出力を出し続けるコマンドを実行する"
+    then: "naisen run が SIGPIPE で終わり、相手側のコマンドも止まる"
+  - id: AC-0004-14-OUTPUT
+    requirement: REQ-0004-04-OUTPUT
+    given: "通話中である"
+    when: "標準出力と標準エラー出力に別の文字を出すコマンドを実行する"
+    then: "それぞれが naisen run の標準出力と標準エラー出力に出る"
+  - id: AC-0004-15-OUTPUT
+    requirement: REQ-0004-04-OUTPUT
+    given: "通話中で、相手側が Windows でない"
+    when: "0〜255 のすべてのバイトを含む 5 MiB のデータを出すコマンドを実行する"
+    then: "naisen run の標準出力が、1 バイトも違わない"
+  - id: AC-0004-16-ENCODE
+    requirement: REQ-0004-05-ENCODE
+    given: "変換の部品に CP932 の変換を渡す"
+    when: "UTF-8 の「日本語」を、文字の途中で 2 つに分けて書く"
+    then: "「日本語」がそのまま出る"
+  - id: AC-0004-17-ENCODE
+    requirement: REQ-0004-05-ENCODE
+    given: "変換の部品に CP932 の変換を渡す"
+    when: "CP932 の「日本語」を、文字の途中で 2 つに分けて書く"
+    then: "UTF-8 の「日本語」が出る"
+  - id: AC-0004-18-STDIN
+    requirement: REQ-0004-06-STDIN
+    given: "0〜255 のすべてのバイトを含む 5 MiB のファイルがある"
+    when: "それを標準入力にして naisen run cat を実行する"
+    then: "出力がファイルと 1 バイトも違わず、終了コード 0 になる"
+  - id: AC-0004-19-STDIN
+    requirement: REQ-0004-06-STDIN
+    given: "標準入力にデータがある"
+    when: "naisen run -n cat を実行する"
+    then: "何も出ずに終了コード 0 になる"
+  - id: AC-0004-20-STDIN
+    requirement: REQ-0004-06-STDIN
+    given: "標準入力に 5 MiB のデータがある"
+    when: "naisen run true を実行する"
+    then: "終了コード 0 で終わる"
+  - id: AC-0004-21-SHELL
+    requirement: REQ-0004-07-SHELL
+    given: "通話中である"
+    when: "naisen run -- echo \"a  b\" c を実行する"
+    then: "「a b c」が出る（引用符は付け直さない）"
+  - id: AC-0004-22-SHELL
+    requirement: REQ-0004-07-SHELL
+    given: "ディレクトリ W で起動した内線と通話中で、W の下に sub があり、HOME は H である"
+    when: "naisen run pwd、naisen run -C sub pwd、naisen run -C \"~\" pwd を実行する"
+    then: "順に W、W/sub、H が出る"
+  - id: AC-0004-23-SHELL
+    requirement: REQ-0004-07-SHELL
+    given: "NAISEN_SHELL が「echo X」の内線と通話中である"
+    when: "naisen run a b を実行する"
+    then: "「X a b」が出る"
+  - id: AC-0004-24-NOTICE
+    requirement: REQ-0004-08-NOTICE
+    given: "限っていない内線、--allow get の内線、--allow-cmd echo の内線がある"
+    when: "それぞれの通話で naisen run true を実行する"
+    then: "順に「← 相手が実行: true」、「← 相手の依頼を断りました: 相手は run を許していません」、「← 相手の実行を断りました: true（」で始まる文が出る"
