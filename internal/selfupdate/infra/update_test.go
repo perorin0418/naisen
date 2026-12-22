@@ -99,7 +99,14 @@ func TestSelfUpdateFromServer(t *testing.T) {
 	if st, _ := os.Stat(exe); runtime.GOOS != "windows" && st.Mode().Perm()&0o111 == 0 {
 		t.Errorf("実行権限がない: %v", st.Mode())
 	}
-	if entries, _ := os.ReadDir(filepath.Dir(exe)); len(entries) != 1 {
+	files := 1
+	if runtime.GOOS == "windows" { // 今までの exe は .old に退けてあり、次の起動で消える
+		if old, _ := os.ReadFile(exe + ".old"); string(old) != "old" {
+			t.Errorf("退けたファイル: %q", old)
+		}
+		files = 2
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(exe)); len(entries) != files {
 		t.Errorf("一時ファイルが残っている: %v", entries)
 	}
 

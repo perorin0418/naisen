@@ -114,6 +114,9 @@ func forwardOn(c *testCall, conn net.Conn, target string) error {
 	return forwardapp.Forward{Target: target}.Do(c.request(), conn)
 }
 
+// okLine は echo ok の出力（Windows の cmd は改行が CR LF）。
+var okLine = map[bool]string{false: "ok\n", true: "ok\r\n"}[runtime.GOOS == "windows"]
+
 // blockingWriter は release が閉じられるまで書き込みを止める（読むのが遅い依頼した側）。
 type blockingWriter struct {
 	release chan struct{}
@@ -157,7 +160,7 @@ func TestSlowReaderDoesNotBlockOthers(t *testing.T) {
 		}()
 		select {
 		case got := <-done:
-			if got != "ok\n" {
+			if got != okLine {
 				t.Fatalf("%s: %q", name, got)
 			}
 		case <-time.After(5 * time.Second):
@@ -201,7 +204,7 @@ func TestCancelWhileStdinBlocked(t *testing.T) {
 	}
 	// 通話はまだ使える
 	var out bytes.Buffer
-	if code, err := runOn(caller, "echo ok", "", nil, &out, io.Discard, nil); err != nil || code != 0 || out.String() != "ok\n" {
+	if code, err := runOn(caller, "echo ok", "", nil, &out, io.Discard, nil); err != nil || code != 0 || out.String() != okLine {
 		t.Fatalf("その後の run が通らない: %d %v %q", code, err, out.String())
 	}
 }
@@ -351,7 +354,7 @@ func TestForwardStalledReader(t *testing.T) {
 		}()
 		select {
 		case got := <-done:
-			if got != "ok\n" {
+			if got != okLine {
 				t.Fatalf("%s: %q", name, got)
 			}
 		case <-time.After(5 * time.Second):
@@ -373,10 +376,14 @@ func TestRunBothWays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	command, errLine := "cat; echo err >&2; exit 3", "err\n"
+	if runtime.GOOS == "windows" {
+		command, errLine = "cat& echo err>&2& exit 3", "err\r\n"
+	}
 	for _, s := range []*testCall{caller, host} {
 		var out, errb bytes.Buffer
-		code, err := runOn(s, "cat; echo err >&2; exit 3", "", strings.NewReader("hello\n"), &out, &errb, nil)
-		if err != nil || code != 3 || out.String() != "hello\n" || errb.String() != "err\n" {
+		code, err := runOn(s, command, "", strings.NewReader("hello\n"), &out, &errb, nil)
+		if err != nil || code != 3 || out.String() != "hello\n" || errb.String() != errLine {
 			t.Fatalf("code=%d err=%v out=%q stderr=%q", code, err, out.String(), errb.String())
 		}
 	}
@@ -450,7 +457,7 @@ func TestSendGet(t *testing.T) {
 	}
 	// 通話はまだ使える
 	var out bytes.Buffer
-	if code, err := runOn(caller, "echo ok", "", nil, &out, io.Discard, nil); err != nil || code != 0 || out.String() != "ok\n" {
+	if code, err := runOn(caller, "echo ok", "", nil, &out, io.Discard, nil); err != nil || code != 0 || out.String() != okLine {
 		t.Fatalf("その後の run が通らない: %d %v %q", code, err, out.String())
 	}
 }
@@ -585,7 +592,7 @@ func TestPolicyInCall(t *testing.T) {
 		t.Fatalf("状態に出ない: %s", host.call.Status())
 	}
 	// 通話はまだ使える
-	if _, out, err := run(host, "echo ok", nil); err != nil || out != "ok\n" {
+	if _, out, err := run(host, "echo ok", nil); err != nil || out != okLine {
 		t.Fatalf("その後の run が通らない: %q %v", out, err)
 	}
 }

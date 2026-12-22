@@ -141,11 +141,12 @@ func start(t *testing.T, c *exec.Cmd) *process {
 	t.Helper()
 	p := &process{cmd: c, screen: &screen{}, done: make(chan struct{})}
 	c.Stdout, c.Stderr = p.screen, p.screen
+	c.WaitDelay = 5 * time.Second // 残った子のプロセスが出力を握っていても、待ち続けない
 	if err := c.Start(); err != nil {
 		t.Fatal(err)
 	}
 	go func() { _ = c.Wait(); close(p.done) }()
-	t.Cleanup(func() { _ = c.Process.Kill(); <-p.done })
+	t.Cleanup(func() { kill(c); <-p.done })
 	return p
 }
 
@@ -174,6 +175,7 @@ func finish(t *testing.T, c *exec.Cmd, stdin string) result {
 	t.Helper()
 	var out, errOut bytes.Buffer
 	c.Stdin, c.Stdout, c.Stderr = strings.NewReader(stdin), &out, &errOut
+	c.WaitDelay = 5 * time.Second
 	timer := time.AfterFunc(60*time.Second, func() { _ = c.Process.Kill() })
 	defer timer.Stop()
 	err := c.Run()
