@@ -157,6 +157,7 @@ def base_env(**more):
         'LANG': 'C.UTF-8',
         'TMPDIR': ROOT,
         'NAISEN_AC_ROOT': ROOT,
+        'GOCOVERDIR': os.environ.get('GOCOVERDIR'),  # test/acceptance/coverage.sh が決める
         **more,
     }
     return {k: v for k, v in env.items() if v is not None}

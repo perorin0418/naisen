@@ -8,7 +8,7 @@ import (
 )
 
 // AC-0001-13-CONFIRM: 確認コードは、乱数の前を 0 で埋めた 4 桁にする。
-func TestConfirmCodeIsZeroPadded(t *testing.T) {
+func TestAC_0001_13_Confirm(t *testing.T) {
 	got := NewConfirmCode(bytes.NewReader([]byte{0x00, 0x07}))
 	t.Logf("実際: 確認コード=%q", got)
 	if got != "0007" {

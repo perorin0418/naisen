@@ -100,7 +100,7 @@ func TestPolicyCommand(t *testing.T) {
 }
 
 // AC-0003-12-COMMAND: Windows では、コマンド名の大文字・小文字と .exe を区別しない。
-func TestWindowsCommandName(t *testing.T) {
+func TestAC_0003_12_Command(t *testing.T) {
 	p, err := Declare("", []string{"git"}, true)
 	if err != nil {
 		t.Fatal(err)
