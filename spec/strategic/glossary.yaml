@@ -9,7 +9,7 @@ terms:
   - term: 番号
     code_name: Number
     meanings:
-      - { context: line, definition: 内線を見分ける 1〜49 の数。番号 N の内線は TCP の 7650+N で待ち受ける。このマシンで空いている最小の番号を使う }
+      - { context: line, definition: 内線を見分ける 1〜49 の数。番号 N の待ち受けの内線は TCP の 7650+N で待ち受ける（発信の内線は番号を取るだけで、待ち受けない）。このマシンで空いている最小の番号を使い、待ち受けでは --number で指定もできる }
   - term: 通話
     code_name: Call
     meanings:
@@ -17,7 +17,7 @@ terms:
   - term: 内線の状態
     code_name: LineState
     meanings:
-      - { context: line, definition: 待ち受け中（着信を待っている）・話し中（通話している）のどちらか。電話帳と naisen status に出る }
+      - { context: line, definition: 待ち受け中（着信を待っている）・話し中（着信の確かめをしているか、通話している）のどちらか。電話帳に出る（版が違う内線は「版が違う（N）」と出る）。naisen status では「通話中」「通話していない」と出る }
   - term: 取り方
     code_name: AnswerMode
     meanings:
@@ -84,7 +84,7 @@ terms:
   - term: コマンドの語
     code_name: CommandWords
     meanings:
-      - { context: permission, definition: 頼まれたコマンドラインを sh と同じ引用符の規則で分けた語の並び。引用符の外の ; & | < > ( ) $ ` と改行があれば分けずに断る }
+      - { context: permission, definition: 頼まれたコマンドラインを sh と同じ引用符の規則で分けた語の並び。引用符の外の ; & | < > ( ) $ ` と改行、二重引用符の中の $ と ` があれば分けずに断る }
   - term: 終了コード
     code_name: ExitStatus
     meanings:

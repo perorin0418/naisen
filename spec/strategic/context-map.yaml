@@ -70,7 +70,7 @@ relations:
     downstream: line
     pattern: customer-supplier
     carries: [Grant]
-    rationale: ストーリー STORY-0001 から（確かめた相手とだけ）：通話の始めの取り交わし（発信と応答）で、お互いの「相手にできること」を運ぶ。発信側の限りは着信の確かめの画面に、受ける側の限りは応答で発信側に届く。中身の書き方と読み方は permission が決め、内線はそのまま運ぶ
+    rationale: ストーリー STORY-0001 から（確かめた相手とだけ）：通話の始めの取り交わし（発信と応答）で、お互いの「相手にできること」を運ぶ。発信側の限りは着信の確かめの画面に、着信側の限りは応答で発信側に届く。中身の書き方と読み方は permission が決め、内線はそのまま運ぶ
   - id: REL-0006-PERMISSION-EXEC
     upstream: permission
     downstream: remote-exec
