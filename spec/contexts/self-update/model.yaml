@@ -23,10 +23,10 @@ aggregates:
         statement: 置き換える先は実行中のファイル（シンボリックリンクならたどった先）。同じディレクトリに一時のファイルを書き、パーミッションを今のファイルの値に実行の権限を足したもの（無ければ 0o755）にしてから名前を付け替える。途中で失敗しても元のファイルは壊れない。Windows では実行中の exe を .old に退けてから置き、置けなければ元に戻す。.old は次の起動で消す（使われていれば何もしない）
         rationale: 今の版のふるまいを残す。更新に失敗して naisen が使えなくなるのを防ぐ
       - id: INV-0804-CHECK-EXIT
-        statement: --check は取りに行かず、今の版がリリースの最新版以上なら 0、新しい版があるか今の版が比べられない形（(devel) など）なら 1、取得の失敗も 1
+        statement: --check は配布ファイルを取らず（checksums.txt は取る）、今の版を、最新版（--version があればその版）と比べる。今の版がそれ以上なら 0、新しい版があるか、どちらかの版が比べられない形（(devel) など）なら 1、取得の失敗も 1
         rationale: 今の版のふるまいを残す（README の「あれば終了コード 1」）。スクリプトが更新の要否を判断する
       - id: INV-0805-VERSION-COMPARE
-        statement: 版は、先頭の v を除き、- か + より前を「数.数.数」として比べる。--version に v が無ければ補う。-f が無く同じ版なら置き換えない。-f も --version も無く、今の版がリリースより新しければ置き換えない。今の版が比べられない形なら、--check でなければ置き換えに進む
+        statement: 版は、先頭の v を除き、- か + より前を「数.数.数」として比べる。--version に v が無ければ補う。-f が無く同じ版なら置き換えない。-f も --version も無く、今の版がリリースより新しければ置き換えない。今の版かリリースの版が比べられない形なら、--check でなければ置き換えに進む
         rationale: 今の版のふるまいを残す。手元で作った新しい版を、うっかり古い版で上書きしない
     commands:
       - name: start
@@ -57,5 +57,5 @@ aggregates:
 policies:
   - id: POL-0801-SOURCE
     name: ReleaseSource
-    statement: 取得元は NAISEN_RELEASE_URL（末尾の / を除く）、無ければ https://github.com/perorin0418/naisen/releases。最新版は latest/download/checksums.txt、指定した版は download/<版>/checksums.txt から決め、配布ファイルは download/<版>/<名前> から取る。全体の期限は 10 分
+    statement: 取得元は NAISEN_RELEASE_URL（末尾の / を除く）、無ければ https://github.com/perorin0418/naisen/releases。最新版は latest/download/checksums.txt、指定した版は download/<版>/checksums.txt から決め、配布ファイルは download/<版>/<名前> から取る。期限は 1 回の取得（checksums.txt・配布ファイル）ごとに 10 分
     rationale: 今の版のふるまいを残す。テストで取得元を差し替えられるようにする（field.yaml の視野外の代わりの確かめ方）

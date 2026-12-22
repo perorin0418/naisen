@@ -11,19 +11,19 @@ aggregates:
     terminal: [refused, closed]
     invariants:
       - id: INV-0501-DEST-ON-RECEIVER
-        statement: 宛先の名前は受ける側で解決し、受ける側から 10 秒の期限でつなぐ。ホストを省くか数字だけなら受ける側の localhost。ポートは 1〜65535 の数字（0 や名前は書き方の誤り 2）
+        statement: 宛先の名前は受ける側で解決し、受ける側から 10 秒の期限でつなぐ（つなぐ途中の取り消しは、つながった直後か、期限が来たときに効く）。ホストを省くか数字だけなら受ける側の localhost。ポートは 1〜65535 の数字（0 や名前は書き方の誤り 2）
         rationale: 今の版のふるまいを残す（ssh -L と同じ向き）。koya の中から、ホストの localhost でだけ待つサーバーを使えるようにする
       - id: INV-0502-BYTES-UNCHANGED
         statement: 中継するバイトは、両方向とも変えずに、送った順に届ける
         rationale: 戦略設計（strategy.md）から。データベースなどの通信を壊さない
       - id: INV-0503-HALF-CLOSE
-        statement: 片側が送り終えたら、もう片側の書く向きだけを閉じ、読む向きは続ける。両方の向きが終わったら中継を終える。どちらかで読めない・書けないときは、その接続だけを閉じ、相手に取り消しを送る
+        statement: 片側が送り終えたら、もう片側の書く向きだけを閉じ、読む向きは続ける。両方の向きが終わったら中継を終える。どちらかで読めない・書けないときは、その接続だけを閉じる。頼む側なら相手に取り消しを送り、受ける側なら「接続が切れました」か「送れません」の誤りを結果として返す
         rationale: 今の版のふるまいを残す。片側だけ閉じる使い方（送り終えてから返事を読む）を壊さない
       - id: INV-0504-ONE-STREAM-PER-CONNECTION
         statement: 頼む側で受けた接続ごとに、1 つの流れで中継する。1 つの接続が遅くても、ほかの接続と依頼は止まらない
         rationale: REL-0004 から。通信路の流量制御の上に乗る
       - id: INV-0505-NO-CALL
-        statement: 起動のときに使う電話を 1 度だけ選び、選べなければ 255 で終わる。起動した後、通話が無いときに来た接続はつながずに閉じる（このときの理由は内線が付けたもの）。また通話が始まれば、同じ待ち受けで使える
+        statement: 起動のときに使う電話を 1 度だけ選ぶ。--line か NAISEN_LINE があれば、電話があるかを確かめずにその番号を使い（無い番号でも待ち受けを始め、接続が来るたびに「このマシンに番号 N の naisen はありません」を出して閉じる）、どちらも無くて選べなければ 255 で終わる。起動した後、通話が無いときに来た接続はつながずに閉じる（このときの理由は内線が付けたもの）。また通話が始まれば、同じ待ち受けで使える
         rationale: 今の版のふるまいを残す（strategy.md の「地図に関係として書かない、つなぎ方」）
       - id: INV-0506-CHECK-BEFORE-DIAL
         statement: 受ける側は、permission の判断を、宛先につなぐ前に行う。断ったらつながない
@@ -37,9 +37,6 @@ aggregates:
         from: [connecting]
         to: refused
       - name: fail_to_connect
-        from: [connecting]
-        to: closed
-      - name: cancel_before_connect
         from: [connecting]
         to: closed
       - name: finish
