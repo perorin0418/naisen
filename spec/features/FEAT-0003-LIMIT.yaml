@@ -11,7 +11,7 @@ requirements:
       context: permission
       elements: [AccessPolicy, INV-0201-DEFAULT-ALLOW-ALL]
   - id: REQ-0003-02-KIND
-    ears: "--allow で限った内線が依頼を受けたとき、システムは許した種類だけを通し、許していない依頼を「相手は <名前> を許していません」と断らなければならない"
+    ears: "--allow で限った側が依頼を受けたとき、システムは、一覧（REQ-0003-03）を除いて、許した種類だけを通し、許していない依頼を「相手は <名前> を許していません」と断らなければならない。待ち受けた側でも発信した側でも同じとする"
     rationale: "ストーリー STORY-0001 から（確かめた相手とだけ）。受ける側が自分の限りで決める"
     touches:
       context: permission
@@ -23,7 +23,7 @@ requirements:
       context: permission
       elements: [AccessPolicy, INV-0202-LS-WITH-SEND-GET]
   - id: REQ-0003-04-COMMAND
-    ears: "--allow-cmd で限った内線が run を受けたとき、システムは、語に分けた並びが許したコマンドで始まるものだけを、シェルを通さずに実行しなければならない"
+    ears: "--allow-cmd で限った側が run を受けたとき、システムは、語に分けた並びが許したコマンドで始まるものだけを通し、語に分けられないもの・空のものを断らなければならない"
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。シェルの記号でほかのコマンドを続けられないようにする"
     touches:
       context: permission
@@ -35,7 +35,7 @@ requirements:
       context: permission
       elements: [AccessPolicy, INV-0201-DEFAULT-ALLOW-ALL, INV-0203-ALLOW-CMD]
   - id: REQ-0003-06-SHOW
-    ears: "通話が始まったとき、システムは、限っている側の限りを、判定と同じ中身の文で両側に出さなければならない"
+    ears: "相手に許すことを出すとき、システムは、限っていれば判定と同じ限りの文（一覧だけは、send か get に伴って見せても文に出さない）を、起動時・着信の確かめの画面・相手側の通話の開始時・status に出し、限っていなければ、status と着信の確かめの画面だけに、すべて許すことが分かる文を出さなければならない"
     rationale: "FLOW-0002 の通しの約束。頼む側が、断られる依頼を出すことなく、できることを知る"
     touches:
       context: permission
@@ -59,76 +59,86 @@ acceptance:
     then: "すべて断られ、run の終了コードは 126、send・get・ls の終了コードは 1 になる"
   - id: AC-0003-04-KIND
     requirement: REQ-0003-02-KIND
-    given: "--allow forward の内線と通話中である"
-    when: "run を頼む"
-    then: "受ける側の画面に「← 相手の依頼を断りました」が出て、コマンドは実行されない"
-  - id: AC-0003-05-LS
+    given: "--allow none の内線と通話中である"
+    when: "run、naisen forward への接続、ls を頼む"
+    then: "受ける側の画面に「← 相手の依頼を断りました: 」が 3 回出て、コマンドは実行されず、宛先に接続も来ない"
+  - id: AC-0003-05-KIND
+    requirement: REQ-0003-02-KIND
+    given: "--allow-cmd 'echo ok' を付けた naisen call で、限っていない --auto の内線と通話中である"
+    when: "着信側で naisen run echo ok、naisen run id、naisen status を、発信側で naisen status を実行する"
+    then: "echo は通り、id は 126 で実行されず、着信側の「こちらが相手でできること」と発信側の「相手がこちらでできること」が、どちらも「run（echo ok だけ）、send、get、ls、forward」で、発信の起動時にも「相手がこちらでできること」が出る"
+  - id: AC-0003-06-LS
     requirement: REQ-0003-03-LS
     given: "--allow send、--allow get、--allow ls、--allow run の内線がある"
     when: "それぞれの通話で naisen ls を実行する"
     then: "前の 3 つは一覧が出て、--allow run だけ断られる"
-  - id: AC-0003-06-COMMAND
+  - id: AC-0003-07-COMMAND
     requirement: REQ-0003-04-COMMAND
     given: "--allow-cmd 'echo ok' の内線と通話中である"
     when: "echo ok 1、echo ng、/bin/echo ok を頼む"
     then: "1 つ目だけが実行され、残りは「相手は、このコマンドを許していません」と断られ、終了コード 126 になる"
-  - id: AC-0003-07-COMMAND
-    requirement: REQ-0003-04-COMMAND
-    given: "--allow-cmd echo の内線と通話中である"
-    when: "echo の後ろに ; id、| cat、> f、$HOME、`id`、& のそれぞれを付けて頼む"
-    then: "どれも実行されず、終了コード 126 になる"
   - id: AC-0003-08-COMMAND
     requirement: REQ-0003-04-COMMAND
     given: "--allow-cmd echo の内線と通話中である"
-    when: "対話でない run で echo 'a;b' \"c d\" * ~ #x と書いた 1 つの引数を頼む"
-    then: "「a;b c d * ~ #x」が出る（記号は展開されない）"
+    when: "echo の後ろに ; id、| cat、> f、< f、(id)、$HOME、`id`、&、改行、CR のそれぞれを付けて頼む"
+    then: "どれも実行されず、終了コード 126 になる"
   - id: AC-0003-09-COMMAND
     requirement: REQ-0003-04-COMMAND
     given: "--allow-cmd echo の内線と通話中である"
-    when: "閉じていない引用符、末尾の \\、二重引用符の中の $HOME を含むコマンドをそれぞれ頼む"
-    then: "どれも終了コード 126 になる"
+    when: "単発コマンドの run で、echo 'a;b' \"c d\" * ~ #x と書いた 1 つの引数を頼む"
+    then: "「a;b c d * ~ #x」が出る（記号は展開されない）"
   - id: AC-0003-10-COMMAND
     requirement: REQ-0003-04-COMMAND
     given: "--allow-cmd echo の内線と通話中である"
-    when: "二重引用符の中に \\$HOME と書いて頼む"
-    then: "「$HOME」がそのまま出る"
+    when: "閉じていない引用符、末尾の \\、二重引用符の中の $HOME、二重引用符の中の `id`、空白だけのコマンドをそれぞれ頼む"
+    then: "どれも終了コード 126 になり、空白だけのものには「コマンドが空です」が出る"
   - id: AC-0003-11-COMMAND
     requirement: REQ-0003-04-COMMAND
-    given: "Windows の比べ方にする"
+    given: "--allow-cmd echo の内線と通話中である"
+    when: "二重引用符の中に \\$HOME と書いて頼み、別に、引用符の外に \\; と \\| と書いて頼む"
+    then: "「$HOME」と「; |」がそのまま出る"
+  - id: AC-0003-12-COMMAND
+    requirement: REQ-0003-04-COMMAND
+    given: "コマンド名の比べ方の部品に、OS として windows を渡す"
     when: "許したコマンド git に対し、Git.EXE status と git2 status を判定する"
     then: "前者は通り、後者は断られる"
-  - id: AC-0003-12-STARTUP
-    requirement: REQ-0003-05-STARTUP
-    given: "内線が動いていない"
-    when: "--allow で write、run,,get、none,run のそれぞれを、--allow-cmd で空と \"a;b\" のそれぞれを、--allow get と --allow-cmd ls の組を付けて起動する"
-    then: "どれも終了コード 2 で終わる"
-  - id: AC-0003-13-STARTUP
-    requirement: REQ-0003-05-STARTUP
+  - id: AC-0003-13-COMMAND
+    requirement: REQ-0003-04-COMMAND
     given: "--allow-cmd echo だけを付けた内線と通話中である"
     when: "send と echo 以外の run を頼む"
     then: "send は通り、run は断られる"
-  - id: AC-0003-14-SHOW
+  - id: AC-0003-14-STARTUP
+    requirement: REQ-0003-05-STARTUP
+    given: "内線が動いていない"
+    when: "--allow で write、run,,get、none,run のそれぞれを、--allow-cmd で空と \"a;b\" のそれぞれを、--allow get と --allow-cmd ls の組を付けて、naisen --auto と naisen call 1 を起動する"
+    then: "どれも終了コード 2 で終わり、標準エラー出力に --allow を含む文が出る"
+  - id: AC-0003-15-SHOW
     requirement: REQ-0003-06-SHOW
     given: "--allow run,get --allow-cmd 'git status' --allow-cmd make の内線がある"
     when: "かけて通話を始める"
     then: "待ち受けの起動時に「相手がこちらでできること: run（git status・make だけ）、get」、発信側の通話の開始時に「こちらが相手でできること: run（git status・make だけ）、get」が出る"
-  - id: AC-0003-15-SHOW
+  - id: AC-0003-16-SHOW
     requirement: REQ-0003-06-SHOW
     given: "--allow-cmd make だけの内線がある"
     when: "かけて naisen status を実行する"
     then: "「run（make だけ）、send、get、ls、forward」が出る"
-  - id: AC-0003-16-SHOW
+  - id: AC-0003-17-SHOW
     requirement: REQ-0003-06-SHOW
     given: "--allow send の内線がある"
     when: "かけて naisen status を実行する"
     then: "「こちらが相手でできること: send」が出て、ls は出ない"
-  - id: AC-0003-17-SHOW
+  - id: AC-0003-18-SHOW
     requirement: REQ-0003-06-SHOW
     given: "--allow none の内線と、限っていない内線がある"
     when: "それぞれにかけて naisen status を実行する"
     then: "前者は「なし」、後者は「何でも（run・send・get・ls・forward）」が出て、限っていない内線の通話の開始時には「できること」の行が出ない"
-  - id: AC-0003-18-SHOW
+  - id: AC-0003-19-SHOW
     requirement: REQ-0003-06-SHOW
     given: "端末で待つ内線 2 つのうち、1 つが --allow get で、もう 1 つは限っていない"
     when: "--allow run を付けた naisen call で、それぞれにかける"
     then: "着信の確かめの画面に、前者は「次のことができます: get」、後者は「コマンドを実行し、ファイルを読み書きできます」が出て、どちらにも「こちらが相手でできること: run」が出る"
+  - id: AC-0003-20-SHOW
+    requirement: REQ-0003-06-SHOW
+    given: "限っていない --auto の内線がある"
+    when: "--allow get を付けた naisen call でかける"
+    then: "着信側の通話の開始時に「こちらが相手でできること: get」が出る"

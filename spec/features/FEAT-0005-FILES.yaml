@@ -17,19 +17,19 @@ requirements:
       context: file-transfer
       elements: [Transfer, INV-0404-CONTENT-SAME, INV-0405-PERMISSION]
   - id: REQ-0005-03-OVERWRITE
-    ears: "置く場所にすでに何かあるとき、システムは -f が無ければ何も変えずに誤りにし、-f があれば上書きしなければならない"
+    ears: "置く場所にすでに何かあるとき、システムは -f が無ければ何も変えずに誤りにし、-f があれば上書きしなければならない。ファイルとディレクトリの種類が違うときは、-f があっても誤りにしなければならない"
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。うっかり上書きしない"
     touches:
       context: file-transfer
       elements: [Transfer, INV-0402-NO-OVERWRITE]
   - id: REQ-0005-04-INSIDE
-    ears: "展開するとき、システムは置く場所の外に書いてはならない"
+    ears: "展開するとき、システムは、置く場所の親ディレクトリ（置き先が既存のディレクトリなら、そのディレクトリ）の外に書いてはならない"
     rationale: "ストーリー STORY-0001 から（隔離を保ったまま）"
     touches:
       context: file-transfer
       elements: [Transfer, INV-0403-STAY-INSIDE]
   - id: REQ-0005-05-SOURCE
-    ears: "送る元が最上位そのものか、無いパスのとき、システムは送らずに誤りにしなければならない"
+    ears: "送る元が最上位そのものか、コロンで終わる名前か、無いパスのとき、システムは送らずに誤りにしなければならない"
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。うっかりディスク全体を送らない"
     touches:
       context: file-transfer
@@ -52,7 +52,13 @@ requirements:
     rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
     touches:
       context: file-transfer
-      elements: [Transfer, POL-0401-NOTIFY-RECEIVER]
+      elements: [Transfer, DirectoryListing, POL-0401-NOTIFY-RECEIVER]
+  - id: REQ-0005-09-REFUSE
+    ears: "許していない send・get・ls を受けたとき、システムは、何も書かず、何も渡さずに断らなければならない"
+    rationale: "ストーリー STORY-0001 から（確かめた相手とだけ）"
+    touches:
+      context: file-transfer
+      elements: [Transfer, DirectoryListing, INV-0410-CHECK-BEFORE-WRITE, INV-0411-LIST-CHECK]
 acceptance:
   - id: AC-0005-01-PLACE
     requirement: REQ-0005-01-PLACE
@@ -61,12 +67,12 @@ acceptance:
     then: "dir/a.txt、new、相手の作業ディレクトリの a.txt が置かれ、標準エラー出力に「1 ファイル」と大きさが出る"
   - id: AC-0005-02-PLACE
     requirement: REQ-0005-01-PLACE
-    given: "相手側に a.txt がある"
-    when: "naisen get a.txt と naisen get a.txt b.txt を実行する"
-    then: "こちらの作業ディレクトリに a.txt と b.txt が置かれる"
+    given: "相手側に a.txt があり、頼む側では、電話を起動したのと別のディレクトリ C にいる。C に dir がある"
+    when: "naisen get a.txt、naisen get a.txt b.txt、naisen get a.txt dir を実行する"
+    then: "C に a.txt と b.txt と dir/a.txt が置かれる"
   - id: AC-0005-03-PLACE
     requirement: REQ-0005-01-PLACE
-    given: "相手側に無い ディレクトリ no がある名前を使う"
+    given: "相手側に、no というディレクトリが無い"
     when: "naisen send a.txt no/b.txt を実行する"
     then: "終了コード 1 になり、何も置かれない"
   - id: AC-0005-04-PLACE
@@ -74,98 +80,143 @@ acceptance:
     given: "相手側の HOME に h.txt がある"
     when: "naisen get \"~/h.txt\" を実行する"
     then: "h.txt を受け取る"
-  - id: AC-0005-05-SAME
+  - id: AC-0005-05-PLACE
+    requirement: REQ-0005-01-PLACE
+    given: "1023 バイトの p と、1536 バイトの q と、p へのリンク l を持つディレクトリ d がある"
+    when: "naisen send p、naisen send q、naisen send d を実行する"
+    then: "結果に順に「1 ファイル、1023 B」「1 ファイル、1.5 KiB」「2 ファイル、2.5 KiB」が出る（リンクは数えない）"
+  - id: AC-0005-06-SAME
     requirement: REQ-0005-02-SAME
     given: "入れ子のディレクトリ、空のディレクトリ、5 MiB のファイル、リンク先の無いリンクを含む tree がある"
     when: "naisen send tree を実行し、別の場所に naisen get tree を実行する"
     then: "どちらでも、ファイルの中身・ディレクトリの構成・リンク先の文字列が元と同じになる"
-  - id: AC-0005-06-SAME
+  - id: AC-0005-07-SAME
     requirement: REQ-0005-02-SAME
     given: "0o751 のファイル、0o444 のファイル、0o4755 のファイルがある"
     when: "まとめたディレクトリを送る"
     then: "順に 0o751、0o644、0o755 で置かれる"
-  - id: AC-0005-07-SAME
+  - id: AC-0005-08-SAME
     requirement: REQ-0005-02-SAME
     given: "名前付きパイプを含むディレクトリがある"
     when: "そのディレクトリを送る"
     then: "名前付きパイプ以外が置かれ、終了コード 0 になる"
-  - id: AC-0005-08-SAME
+  - id: AC-0005-09-SAME
     requirement: REQ-0005-02-SAME
     given: "更新日時が 2001 年のファイルがある"
     when: "そのファイルを送る"
     then: "置かれたファイルの更新日時は、置いた時刻になる"
-  - id: AC-0005-09-OVERWRITE
+  - id: AC-0005-10-SAME
+    requirement: REQ-0005-02-SAME
+    given: "受ける側の umask が 077 で、0o755 のファイルと、0o500 のディレクトリがある"
+    when: "まとめたディレクトリを送る"
+    then: "ファイルは 0o755、ディレクトリは 0o700 で置かれる"
+  - id: AC-0005-11-SAME
+    requirement: REQ-0005-02-SAME
+    given: "ファイルを指すリンク l がある"
+    when: "naisen send l を実行する"
+    then: "相手側に、同じリンク先の文字列のリンクが置かれる"
+  - id: AC-0005-12-SAME
+    requirement: REQ-0005-02-SAME
+    given: "ハードリンクの項目を含む tar と、中身の無い tar がある"
+    when: "それぞれを展開する"
+    then: "前者はその項目だけを無視して残りを置き、後者は誤りになる"
+  - id: AC-0005-13-OVERWRITE
     requirement: REQ-0005-03-OVERWRITE
     given: "相手側に、中身の違う a.txt がある"
     when: "naisen send a.txt と naisen send -f a.txt を続けて実行する"
     then: "1 回目は終了コード 1 で中身が変わらず、2 回目は 0 で中身が変わる"
-  - id: AC-0005-10-OVERWRITE
+  - id: AC-0005-14-OVERWRITE
     requirement: REQ-0005-03-OVERWRITE
     given: "相手側の d に x と y があり、こちらの d に x と z がある"
     when: "naisen send -f d を実行する"
     then: "相手側の d に、新しい x、元の y、z がある"
-  - id: AC-0005-11-OVERWRITE
+  - id: AC-0005-15-OVERWRITE
     requirement: REQ-0005-03-OVERWRITE
     given: "相手側に a.txt という名前のディレクトリがある"
     when: "ファイルの a.txt を naisen send -f a.txt . で送る"
     then: "終了コード 1 になり、ディレクトリが残る"
-  - id: AC-0005-12-OVERWRITE
+  - id: AC-0005-16-OVERWRITE
     requirement: REQ-0005-03-OVERWRITE
     given: "相手側の a.txt が、ほかのファイル o へのリンクである"
     when: "naisen send -f a.txt を実行する"
     then: "a.txt は通常のファイルになり、o の中身は変わらない"
-  - id: AC-0005-13-INSIDE
+  - id: AC-0005-17-OVERWRITE
+    requirement: REQ-0005-03-OVERWRITE
+    given: "頼む側に、相手側と中身の違う a.txt がある"
+    when: "naisen get a.txt と naisen get -f a.txt を続けて実行する"
+    then: "1 回目は終了コード 1 で中身が変わらず、2 回目は 0 で中身が変わる"
+  - id: AC-0005-18-INSIDE
     requirement: REQ-0005-04-INSIDE
     given: "整えた後の名前が ../x、絶対パス、「.」になる項目と、最初の項目と違う最上位の名前を持つ項目を持つ tar がある"
     when: "それぞれを展開する"
     then: "どれも誤りになり、置き先の外に何も書かれない"
-  - id: AC-0005-14-INSIDE
+  - id: AC-0005-19-INSIDE
     requirement: REQ-0005-04-INSIDE
     given: "置き先の中に、外のディレクトリを指すリンク d がある"
     when: "d/x を持つディレクトリ d の tar を上書きで展開する"
     then: "誤りになり、外のディレクトリに何も書かれない"
-  - id: AC-0005-15-INSIDE
+  - id: AC-0005-20-INSIDE
     requirement: REQ-0005-04-INSIDE
     given: "d/../e という名前の項目を持つ tar がある"
     when: "展開する"
     then: "e として置かれる"
-  - id: AC-0005-16-SOURCE
+  - id: AC-0005-21-INSIDE
+    requirement: REQ-0005-04-INSIDE
+    given: "置き先の中に、置き先の中の別のディレクトリ r を相対で指すリンク d と、絶対パスで指すリンク e がある"
+    when: "d/x を持つ tar と、e/x を持つ tar を、それぞれ上書きで展開する"
+    then: "前者は r/x に置かれ、後者は誤りになる"
+  - id: AC-0005-22-SOURCE
     requirement: REQ-0005-05-SOURCE
     given: "通話中である"
     when: "naisen send /、naisen send 無いファイル、naisen send で名前が a: のファイルを送る"
     then: "どれも終了コード 1 になり、相手側に何も置かれない"
-  - id: AC-0005-17-SOURCE
+  - id: AC-0005-23-SOURCE
     requirement: REQ-0005-05-SOURCE
     given: "ディレクトリ W の中にいる"
     when: "naisen send . を実行する"
     then: "相手側に W の名前のディレクトリが置かれる"
-  - id: AC-0005-18-CANCEL
+  - id: AC-0005-24-CANCEL
     requirement: REQ-0005-06-CANCEL
-    given: "2 GiB のファイルの send をしていて、置き先のファイルができている"
-    when: "SIGINT を 1 回送る"
+    given: "2 GiB の（疎な）ファイルの send をしている"
+    when: "置き先のファイルができたらすぐに、send に SIGINT を 1 回送る"
     then: "終了コード 1 になり、受ける側の画面に「途中まで書いたファイルが残っていることがあります」が出て、置き先のファイルが残っている"
-  - id: AC-0005-19-LIST
+  - id: AC-0005-25-CANCEL
+    requirement: REQ-0005-06-CANCEL
+    given: "2 GiB の（疎な）ファイルの get をしている"
+    when: "受け取ったファイルができたらすぐに SIGINT を 1 回送る"
+    then: "終了コード 1 になり、途中までのファイルが残っている"
+  - id: AC-0005-26-CANCEL
+    requirement: REQ-0005-06-CANCEL
+    given: "2 GiB の（疎な）ファイルの send をしている"
+    when: "SIGINT を続けて 2 回送る"
+    then: "終了コードが 1 か 130 になり、10 秒以内に終わる"
+  - id: AC-0005-27-LIST
     requirement: REQ-0005-07-LIST
     given: "相手側に、ディレクトリ Zd、ファイル b（12 バイト）と A、Zd へのリンク l がある"
     when: "naisen ls --json を実行する"
     then: "path・parent・sep・entries が字下げ 2 の JSON で出て、entries は l、Zd、A、b の順で、b の size が 12、mtime が相手側の更新日時の UNIX 秒、ディレクトリの size が 0、link は l だけにある"
-  - id: AC-0005-20-LIST
+  - id: AC-0005-28-LIST
     requirement: REQ-0005-07-LIST
-    given: "同じディレクトリがあり、TZ が Asia/Tokyo である"
+    given: "相手側に、ディレクトリ Zd、ファイル b（12 バイト）と A、Zd へのリンク l があり、TZ が Asia/Tokyo である"
     when: "naisen ls を実行する"
     then: "標準エラー出力に「相手側 <絶対パス>:」、標準出力に「年-月-日 時:分」の日本時間・大きさ（ディレクトリは -）・名前が出て、Zd は Zd/、l は l/@ と出る"
-  - id: AC-0005-21-LIST
+  - id: AC-0005-29-LIST
     requirement: REQ-0005-07-LIST
     given: "相手側に空のディレクトリ e と、ファイル f がある"
     when: "naisen ls --json e、naisen ls f、naisen ls 無い名前 を実行する"
     then: "e の entries は空の配列、f と無い名前は終了コード 1 になる"
-  - id: AC-0005-22-LIST
+  - id: AC-0005-30-LIST
     requirement: REQ-0005-07-LIST
     given: "1 つのディレクトリに、名前の長さ 100 のファイルが 9,000 個ある"
     when: "naisen ls を実行する"
     then: "終了コードが 0 でなく、通話が切れる"
-  - id: AC-0005-23-NOTICE
+  - id: AC-0005-31-NOTICE
     requirement: REQ-0005-08-NOTICE
     given: "限っていない内線と通話中である"
     when: "send、get、ls を 1 回ずつ実行する"
     then: "受ける側の画面に「← 相手がファイルを送ってきます → 」「← 受け取りました: 」「← 相手にファイルを渡します: 」「← 渡しました」が出て、ls の知らせは出ない"
+  - id: AC-0005-32-REFUSE
+    requirement: REQ-0005-09-REFUSE
+    given: "--allow run の内線と通話中で、相手側に b.txt がある"
+    when: "send、get b.txt、ls を実行する"
+    then: "どれも終了コード 1 になり、相手側にもこちらにもファイルが増えず、一覧も出ない"
