@@ -100,7 +100,7 @@ relations:
     upstream: line
     downstream: console
     pattern: conformist
-    carries: [CallInfo, Grant]
+    carries: [CallInfo, Grant, Number, NumberReservation]
     rationale: AI が決めた：操作口は、内線の状態（番号・相手・作業ディレクトリ・確認コード・お互いにできること・話し中などの状態）をそのまま表示する。着信の確かめの答え（受ける・断る）を利用者から聞いて内線に返すのも操作口だが、受けるかどうかの判断の材料と期限（15 分）は内線が決める
   - id: REL-0010-EXEC-CONSOLE
     upstream: remote-exec
@@ -112,7 +112,7 @@ relations:
     upstream: file-transfer
     downstream: console
     pattern: conformist
-    carries: [Listing, RemotePath]
+    carries: [Listing, RemotePath, TransferStats]
     translations:
       - id: TR-0001-LISTING-LOCAL-TIME
         value: Listing

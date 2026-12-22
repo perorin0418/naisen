@@ -1,4 +1,5 @@
 format: sdh/glossary@1
+# 通話の役割は「発信側」（かけた内線）と「着信側」（受けた内線）。依頼の役割とは別
 # 「頼む側」は依頼を出す内線、「受ける側」は依頼を受けて仕事をする内線。どちらの内線も、両方になりうる
 terms:
   - term: 内線（電話）
@@ -32,11 +33,11 @@ terms:
   - term: 着信の確かめ
     code_name: Answering
     meanings:
-      - { context: line, definition: 受ける側の利用者が、発信の情報を見て、受けるか断るかを決めること。15 分答えなければ断る。自動で取る内線では行わない }
+      - { context: line, definition: 着信側の利用者が、発信の情報を見て、受けるか断るかを決めること。15 分答えなければ断る。自動で取る内線では行わない }
   - term: 確認コード
     code_name: ConfirmCode
     meanings:
-      - { context: line, definition: 発信のたびに推測できない乱数で作る 4 桁の数（先頭の 0 も数える）。発信側と受ける側の両方の画面に出し、着信が自分の発信によるものかを人が見比べる }
+      - { context: line, definition: 発信のたびに推測できない乱数で作る 4 桁の数（先頭の 0 も数える。乱数が取れなければ 0000）。発信側と着信側の両方の画面に出し、着信が自分の発信によるものかを人が見比べる }
   - term: 自動で取る
     code_name: AutoAnswer
     meanings:
@@ -48,7 +49,7 @@ terms:
   - term: 通信の版
     code_name: ProtocolVersion
     meanings:
-      - { context: line, definition: 内線どうしのやり取りの形の版。最初の取り交わしで比べ、違えば「通信の版が違います」と知らせて通話しない（ADR-0001） }
+      - { context: line, definition: 内線どうしのやり取りの形の版。最初の取り交わしで着信側が比べ、違えば「通信の版が違います」と知らせて通話しない（ADR-0001） }
   - term: 作業ディレクトリ
     code_name: WorkDir
     meanings:
@@ -87,7 +88,7 @@ terms:
   - term: 終了コード
     code_name: ExitStatus
     meanings:
-      - { context: remote-exec, definition: 頼んだ run の結果の数。受ける側で実行したコマンドの終了コードのほか、断った 126・起動できない 127・取り消した 130・シグナルで終わった 143・naisen の失敗 255（FLOW-0001）。130 と、通話が無い・切れたときの 255 は頼む側が決める }
+      - { context: remote-exec, definition: 頼んだ run の結果の数。受ける側で実行したコマンドの終了コードのほか、断った 126・起動できない 127・取り消した 130・シグナルで終わった 143・出力を写し終えるのを待つのをやめたときと naisen の失敗の 255（FLOW-0001）。130 と、通話が無い・切れたときの 255 は頼む側が決める }
   - term: 出力
     code_name: OutputText
     meanings:
