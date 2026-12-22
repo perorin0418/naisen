@@ -1,7 +1,7 @@
 ---
 format: sdh/detail@1
 derives_from:
-  - { id: STORY-0001, blob: 7d204240c5b43803d80340c763b6f309dc97defc }
+  - { id: STORY-0001, blob: a711e137d4485fe51f167949e7b053ca1a18a209 }
 ---
 # 戦術設計（model）の詳細
 
