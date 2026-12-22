@@ -1,0 +1,103 @@
+format: sdh/review@1
+bundle: verify
+round: 1
+at: "2026-12-22T04:06:44Z"
+tool_version: 0.9.5
+files:
+    - path: spec/contexts/console/model.yaml
+      blob: a5e38d6814dddc8f32a560464754eefcb8eec706
+    - path: spec/contexts/file-transfer/model.yaml
+      blob: f13ebe2919ef849f63dbe8579373060293d868fd
+    - path: spec/contexts/line/model.yaml
+      blob: b61420219304dea49071a6e71d76abf40b7272e2
+    - path: spec/contexts/permission/model.yaml
+      blob: 8533ede41abc4f1d5de7fcb31e31b7d8bc7f5098
+    - path: spec/contexts/port-forward/model.yaml
+      blob: 42cb4ebb7e43fd64df4a6b64203e9037fe613eb3
+    - path: spec/contexts/remote-exec/model.yaml
+      blob: e65f09e8ea66dbf16ad237edfb5d5b3ee1b7b11e
+    - path: spec/contexts/self-update/model.yaml
+      blob: 74a601cf883587f9e72d46e0988ce818b2c8b15e
+    - path: spec/contexts/transport/model.yaml
+      blob: 8f1082333c7736fd95a254e426ab1770393300e3
+    - path: spec/features/FEAT-0001-CALL.yaml
+      blob: 7bb1a96175e27d2af6ed6609bfc9aa7711df94f3
+    - path: spec/features/FEAT-0002-DIRECTORY.yaml
+      blob: e6bb614beba94ed428799df828830353cebe67be
+    - path: spec/features/FEAT-0003-LIMIT.yaml
+      blob: 61ade0c75da54f1d98cd0301015741fbb673c0a7
+    - path: spec/features/FEAT-0004-RUN.yaml
+      blob: 5c9822eb3ef959ce42a70ef54d650f09321cd6ac
+    - path: spec/features/FEAT-0005-FILES.yaml
+      blob: 27d76aeaa74b75b7bd22da718ef12d94ee393aff
+    - path: spec/features/FEAT-0006-FORWARD.yaml
+      blob: dd1d9ce1cc80f677faef1dd75a0c28a0986e807f
+    - path: spec/features/FEAT-0007-MULTIPLEX.yaml
+      blob: 07927b71907b7166bee476624b19b8a2b9a73c4e
+    - path: spec/features/FEAT-0008-COMMANDS.yaml
+      blob: 4dc62e1e411ff0badadda14019c42404b729e03d
+    - path: spec/features/FEAT-0009-GUI.yaml
+      blob: 5bdd15d871015661ab2df561e184238bcfdbb846
+    - path: spec/features/FEAT-0010-UPDATE.yaml
+      blob: b0d715079769d6464a1c442484fd9cda82aabe8f
+    - path: spec/flows/FLOW-0001-EXIT-STATUS.yaml
+      blob: 15db938c7b5e040af4b25f98f29d2693b2a3fe9f
+    - path: spec/flows/FLOW-0002-GRANT.yaml
+      blob: e3ff3e4834d4fc8ad326109157397ac3b4793808
+    - path: spec/flows/FLOW-0003-OUTPUT-TEXT.yaml
+      blob: 9ea11c0d6b9ce4077ca4b1de47af4eae09d09ae8
+    - path: spec/flows/FLOW-0004-LISTING-TIME.yaml
+      blob: 2f04574998308e45964dfcc61fd90089397d5326
+    - path: spec/flows/FLOW-0005-CONFIRM-CODE.yaml
+      blob: 7c1af8a99a014b27e923063bfe3571112b612399
+    - path: code#field
+      blob: dc20a49e84b86d83d18d672706d5bf62ed16bef2
+reviews:
+    - reviewer: code-reviewer
+      findings:
+          - summary: '[line] INV-0108 の理由の文が「電話帳に出すために」だけで、確認コードの型を変えると版の違いの断りも返せなくなることが書かれていない'
+            at: spec/contexts/line/model.yaml:45
+            resolution: declined
+            reason: 4 回目のレビューで出た軽い補足なので、直さずに AI の合議の判断に回す。守る決まり（名前と型を変えない）は正しく伝わると、レビュアーも見ている
+          - summary: '[line] 2 つのホスト名で見える同じ内線をまとめないことのテストが無い'
+            at: spec/detail/features.md
+            resolution: declined
+            reason: コードの読み合わせで確かめる決まりの一覧に入れた。3 回目のレビュアーがコードとの一致を確かめ、残してよいと判断した
+          - summary: '[permission] 起動の誤りの文 5 つを、設計書に 1 つずつ引用していない'
+            at: spec/contexts/permission/model.yaml
+            resolution: declined
+            reason: 条件・終了コードと、名前と理由を含むことは書いた。3 回目のレビュアーが残してよいと判断した
+          - summary: '[remote-exec] 動いているコマンドの取り消しと、流量が尽きた出力の終わりが同時になると、130 にならない可能性がある'
+            at: spec/contexts/remote-exec/model.yaml
+            resolution: declined
+            reason: 起きることを確かめていない推測なので、設計書に書かない。並べ替え前も同じ作り
+          - summary: '[file-transfer] 不正な名前・最上位を送れないときの誤りの文を引用していない'
+            at: spec/contexts/file-transfer/model.yaml
+            resolution: declined
+            reason: 条件は INV-0403・INV-0406・POL-0403 にある。3 回目のレビュアーが残してよいと判断した
+          - summary: '[self-update] 結果の文を 1 つずつ引用しておらず、取得の上限・User-Agent・期限・プロキシ・* の行・2 欄でない行のテストが無い'
+            at: spec/contexts/self-update/model.yaml
+            resolution: declined
+            reason: 終了コードと条件は書いた。値はコードの読み合わせで一致を確かめ、その一覧を spec/detail/features.md に書いた
+          - summary: '[transport] Window・Mux だけの部品のテストが無い'
+            at: spec/contexts/transport/model.yaml
+            resolution: declined
+            reason: 同じ決まりを、枠を直接送る受入基準のテスト（AC-0007-06〜12）で確かめている
+    - reviewer: domain-reviewer
+      findings:
+          - summary: 「受入基準のテストは Linux だけ」とあるが、部品で確かめる受入基準 11 件は macOS の CI でも動く
+            at: spec/field.yaml:40
+            resolution: declined
+            reason: 4 回目のレビューで出た軽い補足なので、直さずに AI の合議の判断に回す。確かめた範囲を狭く書いているだけで、広く見せてはいない
+          - summary: INV-0108 の理由の文が、確認コードには当てはまらない
+            at: spec/contexts/line/model.yaml:45
+            resolution: declined
+            reason: code-reviewer の同じ指摘と同じ。合議の判断に回す
+          - summary: 目視の記録のファイル名に build-release が残るが、中身は gui.html だけ
+            at: .sdh/visual/2026-12-22-gui-html-build-release.ndjson
+            resolution: declined
+            reason: 中身の source はすべて gui.html を指していて取り違えない。名前を変えると履歴を追いにくい
+          - summary: LineState の対応の説明に closed が無い
+            at: spec/detail/model.md
+            resolution: declined
+            reason: 用語集の状態は電話帳に出るもので、closed は出ない。3 回目のレビュアーが残してよいと判断した
