@@ -1,7 +1,7 @@
 ---
 format: sdh/detail@1
 derives_from:
-  - { id: STORY-0001, blob: 743fbfaa0fe5d0fd4be05285835166cea0cfc0e3 }
+  - { id: STORY-0001, blob: 7d204240c5b43803d80340c763b6f309dc97defc }
 ---
 # 視野（field）の詳細
 
@@ -38,4 +38,4 @@ derives_from:
 ### 次の工程に回したこと
 
 - コンテキストの間の関係（remote-exec・file-transfer・port-forward が permission に問い合わせ、transport の上を流れる、など）は戦略設計で書く。
-- 通信を暗号化しないこと（同じマシンの中で使う前提）と、通信の版を上げてよいこと（STORY-0001 の問い）は、戦略設計で設計判断として残す。
+- 通信を暗号化しないこと（同じマシンの中で使う前提）と、通信の版は、戦略設計で設計判断として残す（ADR-0001・ADR-0002）。
