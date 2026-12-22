@@ -1,33 +1,33 @@
 format: sdh/review@1
 bundle: model
-round: 2
-at: "2026-12-22T01:39:33Z"
+round: 1
+at: "2026-12-22T02:38:44Z"
 tool_version: 0.9.5
 files:
     - path: spec/contexts/console/model.yaml
-      blob: adee36d80183abfc27471a8dacc48bd990f3ad6b
+      blob: bc5846cbde692625885ee898c6919298bbfefe38
     - path: spec/contexts/file-transfer/model.yaml
-      blob: e085ced64e5581e6c51dff571d23cb61361bab93
+      blob: f906aeb6adec1050959406fdf6e4d0397df5971e
     - path: spec/contexts/line/model.yaml
-      blob: 78550ea2eda91ffd53f7160dba4271dc57ad099f
+      blob: 12aad387f496b7d6a3fdf18142c56e17e07ae3f8
     - path: spec/contexts/permission/model.yaml
-      blob: 3f72d165b49e626892df862072445cfd741495f1
+      blob: 14501eaf1550707c398619a554a1abaa90dbb3b9
     - path: spec/contexts/port-forward/model.yaml
       blob: 0e63024b6534ec85895a098bc1843fae746b83a0
     - path: spec/contexts/remote-exec/model.yaml
-      blob: d9758fa858ef8c757f40fab365b33fb6e8e10c41
+      blob: 8c42363d3f81ee3b5b84dd466749e5d835c875c1
     - path: spec/contexts/self-update/model.yaml
-      blob: 3a1fecf328264f05900d8bffb892b75eb84bddad
+      blob: ae5c9650ecb5e286bc02eb2d4668aba0b7db0f7c
     - path: spec/contexts/transport/model.yaml
-      blob: 0f6fca9499bad163ce6611c987adb50262219427
+      blob: 1193881e8a061849c666a78a7c8a1c69b2f1b70b
     - path: spec/field.yaml
       blob: 078c3f8bbc4c02060125b39e0cb589c7603b8f83
     - path: spec/flows/FLOW-0001-EXIT-STATUS.yaml
-      blob: b3609816c2e2aeb59c61dc125a18bf858d8e2b03
+      blob: 15db938c7b5e040af4b25f98f29d2693b2a3fe9f
     - path: spec/flows/FLOW-0002-GRANT.yaml
       blob: 8f2f674ed8c4cdd27713a56437fa9a8d3cd6771f
     - path: spec/flows/FLOW-0003-OUTPUT-TEXT.yaml
-      blob: 818887c90c632d530a135ac38ba8831fcfff2a7e
+      blob: 9ea11c0d6b9ce4077ca4b1de47af4eae09d09ae8
     - path: spec/flows/FLOW-0004-LISTING-TIME.yaml
       blob: 2f04574998308e45964dfcc61fd90089397d5326
     - path: spec/flows/FLOW-0005-CONFIRM-CODE.yaml
@@ -37,13 +37,13 @@ files:
     - path: spec/strategic/context-map.yaml
       blob: ab1ab19b6b0a4ab8e522f63859adb671f70ac601
     - path: spec/strategic/glossary.yaml
-      blob: 6b69f2a1f1dcf0381633852d1b51746a236fb4b6
+      blob: 3765042bd56840f50ce496a59d14ef1afb056eff
 reviews:
     - reviewer: spec-reviewer
       findings: []
     - reviewer: domain-reviewer
       findings:
-          - summary: モデルの中だけの名前（OutgoingCall・Execution・NumberReservation・TransferStats など）が用語集に無い
+          - summary: モデルの中だけの名前（OutgoingCall・NumberReservation・TransferStats など）が用語集に無い
             at: spec/strategic/glossary.yaml
             resolution: declined
             reason: 業務の言葉ではなくモデルの中だけの名前なので、対応を spec/detail/model.md の「言葉の書き分け」に書いた
@@ -53,7 +53,7 @@ reviews:
             reason: 視野外の範囲の説明で、検査する範囲は変わらない。正しい決まりは POL-0101・ADR-0002 にある。次に視野を変えるときに直す（spec/detail/model.md）
     - reviewer: flow-reviewer
       findings:
-          - summary: 「」に引いた画面の文のコロンが全角で、画面の半角と違う
-            at: spec/contexts/port-forward/model.yaml
+          - summary: Windows で持ち越しを書き出している間に取り消すと、130 でなくコマンドの値が必ず返る、という道筋を分けて書いていない
+            at: spec/contexts/remote-exec/model.yaml
             resolution: declined
-            reason: YAML で読み違えないよう全角で書き、読み替えの決まりを POL-0713 に 1 か所でまとめた
+            reason: INV-0305 に「流量の空きを待っていたときは、取り消さないときの値（255 かコマンドの値）になることがある」と、まとめて書いた。Windows の動きは確かめられていないので、これ以上細かく言い切らない

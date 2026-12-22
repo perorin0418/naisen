@@ -1,0 +1,65 @@
+format: sdh/review@1
+bundle: feature
+round: 1
+at: "2026-12-22T02:38:44Z"
+tool_version: 0.9.5
+files:
+    - path: spec/contexts/console/model.yaml
+      blob: bc5846cbde692625885ee898c6919298bbfefe38
+    - path: spec/contexts/file-transfer/model.yaml
+      blob: f906aeb6adec1050959406fdf6e4d0397df5971e
+    - path: spec/contexts/line/model.yaml
+      blob: 12aad387f496b7d6a3fdf18142c56e17e07ae3f8
+    - path: spec/contexts/permission/model.yaml
+      blob: 14501eaf1550707c398619a554a1abaa90dbb3b9
+    - path: spec/contexts/port-forward/model.yaml
+      blob: 0e63024b6534ec85895a098bc1843fae746b83a0
+    - path: spec/contexts/remote-exec/model.yaml
+      blob: 8c42363d3f81ee3b5b84dd466749e5d835c875c1
+    - path: spec/contexts/self-update/model.yaml
+      blob: ae5c9650ecb5e286bc02eb2d4668aba0b7db0f7c
+    - path: spec/contexts/transport/model.yaml
+      blob: 1193881e8a061849c666a78a7c8a1c69b2f1b70b
+    - path: spec/features/FEAT-0001-CALL.yaml
+      blob: 7bb1a96175e27d2af6ed6609bfc9aa7711df94f3
+    - path: spec/features/FEAT-0002-DIRECTORY.yaml
+      blob: e6bb614beba94ed428799df828830353cebe67be
+    - path: spec/features/FEAT-0003-LIMIT.yaml
+      blob: 61ade0c75da54f1d98cd0301015741fbb673c0a7
+    - path: spec/features/FEAT-0004-RUN.yaml
+      blob: 4b0f8634b195f180fc85cd96bd803702c0f33f5f
+    - path: spec/features/FEAT-0005-FILES.yaml
+      blob: 27d76aeaa74b75b7bd22da718ef12d94ee393aff
+    - path: spec/features/FEAT-0006-FORWARD.yaml
+      blob: dd1d9ce1cc80f677faef1dd75a0c28a0986e807f
+    - path: spec/features/FEAT-0007-MULTIPLEX.yaml
+      blob: 07927b71907b7166bee476624b19b8a2b9a73c4e
+    - path: spec/features/FEAT-0008-COMMANDS.yaml
+      blob: 26d1360cc8e85995e9234fb0d553ff6403459c0e
+    - path: spec/features/FEAT-0009-GUI.yaml
+      blob: 5bdd15d871015661ab2df561e184238bcfdbb846
+    - path: spec/features/FEAT-0010-UPDATE.yaml
+      blob: b0d715079769d6464a1c442484fd9cda82aabe8f
+    - path: spec/flows/FLOW-0001-EXIT-STATUS.yaml
+      blob: 15db938c7b5e040af4b25f98f29d2693b2a3fe9f
+    - path: spec/flows/FLOW-0002-GRANT.yaml
+      blob: 8f2f674ed8c4cdd27713a56437fa9a8d3cd6771f
+    - path: spec/flows/FLOW-0003-OUTPUT-TEXT.yaml
+      blob: 9ea11c0d6b9ce4077ca4b1de47af4eae09d09ae8
+    - path: spec/flows/FLOW-0004-LISTING-TIME.yaml
+      blob: 2f04574998308e45964dfcc61fd90089397d5326
+    - path: spec/flows/FLOW-0005-CONFIRM-CODE.yaml
+      blob: 7c1af8a99a014b27e923063bfe3571112b612399
+reviews:
+    - reviewer: spec-reviewer
+      findings:
+          - summary: 15 分・15 分 15 秒・10 分の待ちに受入基準が無い
+            at: spec/detail/features.md
+            resolution: declined
+            reason: 時間がかかりすぎてテストにできない。値は戦術設計に書いてあり、並べ替えのときにコードの値と照らす（spec/detail/features.md）
+    - reviewer: domain-reviewer
+      findings:
+          - summary: ShellCommand・Destination・ForwardSpec などの値オブジェクトを touches に挙げていない
+            at: spec/features/FEAT-0004-RUN.yaml
+            resolution: declined
+            reason: 通しの流れを通らない値は、それを決めている不変条件・方針の ID で指した。挙げる基準を spec/detail/features.md に書いた
