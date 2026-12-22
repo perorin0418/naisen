@@ -80,17 +80,27 @@ func (f *HandshakeFrame) Send(w io.Writer) error {
 	return err
 }
 
+// receivedHandshake は、受け取った枠のヘッダーの形。取り交わしで使わない項目も、型が違えば読めない枠として扱う。
+type receivedHandshake struct {
+	HandshakeFrame
+	ID    uint32 `json:"id"`
+	Op    string `json:"op"`
+	Cmd   string `json:"cmd"`
+	Dir   string `json:"dir"`
+	Path  string `json:"path"`
+	Force bool   `json:"force"`
+	Code  int    `json:"code"`
+	Err   string `json:"err"`
+	Win   int    `json:"win"`
+}
+
 // ReadHandshake は r から枠を1つ読む。
 func ReadHandshake(r io.Reader) (*HandshakeFrame, error) {
-	// 使わない項目（id・win など）も、型が違えば読めない枠として扱う
-	var f struct {
-		transport.Frame
-		Hello *CallInfo `json:"hello"`
-	}
-	if _, err := transport.Decode(r, &f); err != nil {
+	f := &receivedHandshake{}
+	if _, err := transport.Decode(r, f); err != nil {
 		return nil, err
 	}
-	return &HandshakeFrame{Type: f.Type, Msg: f.Msg, Hello: f.Hello}, nil
+	return &f.HandshakeFrame, nil
 }
 
 // Handshake は、発信した側が受け取った応答を読み解く。
