@@ -1,0 +1,61 @@
+format: sdh/model@1
+context: self-update
+value_objects:
+  - name: ReleaseVersion
+    convention: { format: vMAJOR.MINOR.PATCH, compare: numeric_triplet_before_dash_or_plus }
+  - name: AssetName
+    convention: { pattern: "naisen_<v を除いた版>_<goos>_<goarch>.tar.gz（windows は .zip）" }
+  - name: Checksum
+    convention: { algorithm: sha256, file: checksums.txt, line: hex_whitespace_name }
+aggregates:
+  - name: Update
+    root: Update
+    states: [resolving, downloading, replacing, updated, not_needed, update_available, failed]
+    terminal: [updated, not_needed, update_available, failed]
+    invariants:
+      - id: INV-0801-ASSET-CONTRACT
+        statement: リリースのビルドスクリプトは linux・darwin・windows × amd64・arm64 の 6 つを作り、名前は naisen_<v を除いた版>_<OS>_<CPU>、中身は <名前>/naisen（Windows は naisen.exe）と README.md、Windows は zip でほかは tar.gz、checksums.txt は「16 進の SHA-256・空白・名前」の行。self-update は、checksums.txt からこの名前の行を探す（空白で分けて 2 つの欄の行だけを見て、名前の先頭の * は除く。その行の SHA-256 が読めなければ、飛ばさずに誤りで終わる）。取った配布ファイルからは、中のディレクトリの名前を見ずに、パスの最後の名前が naisen（Windows は naisen.exe）の最初のファイルを取り出し、無ければ誤りで終わる。版の名前に _ を含めない。リリースのタグは v と版
+        rationale: field.md・strategy.md から。CI は視野外なので、スクリプトと self-update の約束をここで守る
+      - id: INV-0802-CHECKSUM-MUST-MATCH
+        statement: 取ったファイルの SHA-256 が checksums.txt の値と違えば、置き換えない（取得の失敗と同じく fail_download で終える）。checksums.txt は 1 MiB、配布ファイルは 200 MiB を超えたら取るのをやめる
+        rationale: 今の版のふるまいを残す。壊れたファイルやすり替えられたファイルで naisen を置き換えない
+      - id: INV-0803-SAFE-REPLACE
+        statement: 置き換える先は実行中のファイル（シンボリックリンクならたどった先）。同じディレクトリに一時のファイルを書き、パーミッションを今のファイルの値に実行の権限を足したもの（無ければ 0o755）にしてから名前を付け替える。途中で失敗しても元のファイルは壊れない。Windows では実行中の exe を .old に退けてから置き、置けなければ元に戻す。.old は次の起動と、次に置き換える直前に消す（使われていて消せなければ、起動のときは何もしない。置き換えの直前なら、そのまま退けようとして、退けられなければ失敗の 1）。権限が無くて置き換えられないときは「書き込める権限で実行してください」の案内も出す。置き換えの最中に 2 回目の Ctrl-C で終わると、一時のファイルが残ることがある（Windows では、退けてから置くまでの間に終わると、naisen.exe が無くなり、.old と一時のファイルが残ることもある）
+        rationale: 今の版のふるまいを残す。更新に失敗して naisen が使えなくなるのを防ぐ
+      - id: INV-0804-CHECK-EXIT
+        statement: --check は配布ファイルを取らず（checksums.txt は取る）、今の版を、最新版（--version があればその版）と比べる。今の版がそれ以上なら 0、新しい版があるか、どちらかの版が比べられない形（(devel) など）なら 1、取得の失敗も 1
+        rationale: 今の版のふるまいを残す（README の「あれば終了コード 1」）。スクリプトが更新の要否を判断する
+      - id: INV-0805-VERSION-COMPARE
+        statement: 版は、先頭の v を除き、- か + より前を「数.数.数」として比べる。--version に v が無ければ補う。-f が無く同じ版なら置き換えない。-f も --version も無く、今の版がリリースより新しければ置き換えない。今の版かリリースの版が比べられない形なら、--check でなければ置き換えに進む
+        rationale: 今の版のふるまいを残す。手元で作った新しい版を、うっかり古い版で上書きしない
+    commands:
+      - name: start
+      - name: found
+        from: [resolving]
+        to: downloading
+      - name: up_to_date
+        from: [resolving]
+        to: not_needed
+      - name: report_available
+        from: [resolving]
+        to: update_available
+      - name: verified
+        from: [downloading]
+        to: replacing
+      - name: replaced
+        from: [replacing]
+        to: updated
+      - name: fail_resolve
+        from: [resolving]
+        to: failed
+      - name: fail_download
+        from: [downloading]
+        to: failed
+      - name: fail_replace
+        from: [replacing]
+        to: failed
+policies:
+  - id: POL-0801-SOURCE
+    name: ReleaseSource
+    statement: 取得元は NAISEN_RELEASE_URL（末尾の / を除く）、無ければ https://github.com/perorin0418/naisen/releases。最新版は latest/download/checksums.txt、指定した版は download/<版>/checksums.txt から決め、配布ファイルは download/<版>/<名前> から取る。期限は 1 回の取得（checksums.txt・配布ファイル）ごとに 10 分。HTTPS_PROXY などのプロキシの環境変数に、Go の標準の扱いで従う。User-Agent は「naisen/<版>」。リダイレクトは Go の標準の扱いでたどり、最後の応答が 200 以外なら失敗にする
+    rationale: 今の版のふるまいを残す。テストで取得元を差し替えられるようにする（field.yaml の視野外の代わりの確かめ方）

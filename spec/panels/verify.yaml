@@ -1,0 +1,104 @@
+format: sdh/panel@1
+bundle: verify
+story: STORY-0001
+delegation: "2026-12-21T15:40:49Z"
+round: 1
+result: approved
+at: "2026-12-22T04:34:35Z"
+tool_version: 0.9.5
+files:
+    - path: spec/contexts/console/model.yaml
+      blob: 1e33940d7d826c551285e6641390c63aadaf9570
+    - path: spec/contexts/file-transfer/model.yaml
+      blob: da2f663fd82f01081ebce89d340b84dc8596de48
+    - path: spec/contexts/line/model.yaml
+      blob: 2829f74c5b504d541b74feb979a27dce3c57ff9a
+    - path: spec/contexts/permission/model.yaml
+      blob: ec377920f21fdc0cd9f03ee8f36935c2d6f05bdb
+    - path: spec/contexts/port-forward/model.yaml
+      blob: 42cb4ebb7e43fd64df4a6b64203e9037fe613eb3
+    - path: spec/contexts/remote-exec/model.yaml
+      blob: b08818cff3d21a14ff1c891c8c34adc713aa617f
+    - path: spec/contexts/self-update/model.yaml
+      blob: 28ca4c1b003daad5a75d279bb7b0068c08a3b19e
+    - path: spec/contexts/transport/model.yaml
+      blob: 63933402dd78b12ccc352d5170c345065d5e6e86
+    - path: spec/features/FEAT-0001-CALL.yaml
+      blob: 7bb1a96175e27d2af6ed6609bfc9aa7711df94f3
+    - path: spec/features/FEAT-0002-DIRECTORY.yaml
+      blob: e6bb614beba94ed428799df828830353cebe67be
+    - path: spec/features/FEAT-0003-LIMIT.yaml
+      blob: 61ade0c75da54f1d98cd0301015741fbb673c0a7
+    - path: spec/features/FEAT-0004-RUN.yaml
+      blob: 5c9822eb3ef959ce42a70ef54d650f09321cd6ac
+    - path: spec/features/FEAT-0005-FILES.yaml
+      blob: 155c20939c0cffa75a56b5aacdfb82fb2589943e
+    - path: spec/features/FEAT-0006-FORWARD.yaml
+      blob: dd1d9ce1cc80f677faef1dd75a0c28a0986e807f
+    - path: spec/features/FEAT-0007-MULTIPLEX.yaml
+      blob: 07927b71907b7166bee476624b19b8a2b9a73c4e
+    - path: spec/features/FEAT-0008-COMMANDS.yaml
+      blob: 4dc62e1e411ff0badadda14019c42404b729e03d
+    - path: spec/features/FEAT-0009-GUI.yaml
+      blob: 5bdd15d871015661ab2df561e184238bcfdbb846
+    - path: spec/features/FEAT-0010-UPDATE.yaml
+      blob: b0d715079769d6464a1c442484fd9cda82aabe8f
+    - path: spec/flows/FLOW-0001-EXIT-STATUS.yaml
+      blob: 361d1c19030633db7bfde2a53a63b091ba2235d0
+    - path: spec/flows/FLOW-0002-GRANT.yaml
+      blob: 6a07852e5d416a10a2011d4aa70c300a1a884323
+    - path: spec/flows/FLOW-0003-OUTPUT-TEXT.yaml
+      blob: cb0f2ccd0add8537c133c6b5225d33e9eec6292f
+    - path: spec/flows/FLOW-0004-LISTING-TIME.yaml
+      blob: 2f04574998308e45964dfcc61fd90089397d5326
+    - path: spec/flows/FLOW-0005-CONFIRM-CODE.yaml
+      blob: 3eb730d557a0ebe699553b353cb3b50ee12c8b74
+votes:
+    - panelist: advocate-1
+      stance: advocate
+      vote: approve
+      reason: 'きれいな作業ツリー（dirty: false）で作った受領証で、受入基準 238 件がすべて pass（省略・失敗は 0 件）、go vet の指摘も 0。コードは 8 つの区分に並び、読み比べた範囲で画面の文・終了コード・枠の形は前と同じなので、「ふるまいを変えずに並べ替える」に応えている。並べ替えで入れた不具合も、通信路が入ってから通話を公開する順に直っていて、その順を守るテストがある。'
+      concerns:
+          - Windows・macOS での実機の確かめと、GitHub Actions の上での実行は未確認。ホストが Windows のことも多いので、リリースの前に Windows の実機で run・send・get・gui を通すことを、人に必ず伝えてほしい。
+          - カバレッジで internal/filetransfer/app/gui.go が 86 文中 0、internal/console/infra/process.go が 41 文中 0。受入基準 FEAT-0009 のテストは実際に naisen gui を動かしているので、強制的に終わらせたプロセスの分が数えられていないためと推測する（未確認）。77.7% を人に示すときは、この 2 つが 0 であることも添えるとよい。gui.go は前のコードと読み比べ、違いは見つからなかった。
+          - 警告 AC-TEST は 238 件分ある。受領証では ID が結び付いているので問題にしないが、本物の警告が埋もれやすい。
+          - naisen help の文とコードの食い違いは、直さず一覧で人に伝えるという扱いでよい。伝え漏れの無いようにしてほしい。
+    - panelist: advocate-2
+      stance: advocate
+      vote: approve
+      reason: '受領証は、きれいな作業ツリー（dirty: false）で作られ、受入基準 238 件は pass で、pass でない結果は見つからず、go vet の指摘も 0。新旧を読み比べた範囲では処理の順・文・終了コードが一致し、「ふるまいは変えずに 8 つの区分に並べ替える」に応えている。並べ替えで入った不具合も、通信路が入ってから通話を見せる形（phone.go の talk）に直り、再現テストがある。'
+      concerns:
+          - カバレッジ 77.7% の内訳に、材料に書かれていない偏りがある。internal/filetransfer/app/gui.go は 0/86、internal/console/infra/process.go は 0/41、internal/filetransfer/infra/disk.go は 11/70、internal/console/app/prompt.go は 25/116。gui の分は、テストの最後にプロセスを SIGKILL で止めるためカバレッジが書き出されないことが理由と読める（test/acceptance/README.md にも、シグナルで止めた分は入らないとある）。test/acceptance/work/feat0009.py は送受信・ドロップ・zip の中身まで実際に確かめているので、未テストではない。人に数字を伝えるときは、この理由を添えるのがよい。
+          - Windows・macOS での動作、GitHub Actions の実行、gui の画面の写しは未確認。完了の報告では、確かめた範囲を Linux に限って伝えること。push した後の CI の結果も見ること。
+          - 警告 AC-TEST は、受領証がキーワード付きの ID で結果を持っているので、sdh の照合の問題という説明で納得できる。
+          - naisen help とコードの食い違いは、直さない判断でよい（help の文も画面に出るふるまい）。約束どおり、一覧にして人に渡すこと。
+    - panelist: neutral-1
+      stance: neutral
+      vote: approve
+      reason: コードは 8 区分に沿って並び、読み比べた範囲で、前とふるまいが違うところは材料 2 に書かれた文の中の型の名前だけでした。受入基準 238 件は、きれいな作業ツリーですべて pass です。前の版との相互の通話（AC-0007-04・05）と、gui.html が 1 バイトも違わないこと（AC-0009-05）も含み、「ふるまいを変えずに並べ替える」に応えています。
+      concerns:
+          - 通話の始まりにプロセスが落ちえた不具合は、直っていることをコードで確かめた。line/app/phone.go は、通信路を入れてから publish を呼び、phone_test.go がその順を確かめている。
+          - この不具合は受入基準のテストでは見つからず、レビューで見つかった。タイミングに依存する違いがほかに残る可能性は、0 とは言えない。
+          - Windows・macOS での通しの動き、GitHub Actions での実行、gui の画面の写しは未確認。リリースの前に、push して CI の結果を見て、Windows の実機で run・gui・self-update を確かめることを勧める。
+          - naisen help の文とコードの食い違いは、直さない判断でよい。ただし「完全に一致」という目的に関わるので、一覧を必ず人に渡すこと。
+          - AC-TEST の警告は、受領証で ID が結び付いているので、進める妨げにはならない。
+    - panelist: skeptic-1
+      stance: skeptic
+      vote: approve
+      reason: 「ふるまいは変えずに 8 つの区分に沿って並べ替える」に照らし、読み比べた範囲で利用者に見える違いは見つかりませんでした。通話の始まりに落ちる不具合は、通信路を入れてから通話を見せる順に直っていて、再現テスト（`internal/line/app/phone_test.go`）もその順を確かめています。使わない項目の型の確かめも、通信路と取り交わしの両方で元に戻っています。
+      concerns:
+          - Windows・macOS での実際の動きと、GitHub Actions の上での実行は未確認。Windows の実行・文字コード・exe の置き換えのコードは前と同じ中身だと読んで確かめたが、動かしてはいない。main に入れる前に CI の結果を見て、人には未確認として伝えること。
+          - gui の画面の写しが無い。`gui.html` が同じ中身で、サーバー側も前と同じ手順なので止めないが、人への報告に入れること。
+          - AC-TEST の警告が 238 件出ていて、本当に結び付いていないテストが混ざっても気づきにくい。今回は受領証で結び付いているので止めない。sdh 側の不具合として伝えるとよい。
+          - '`naisen help` の食い違い（ホストを探す順など）は、ふるまいを変えない方針なので残してよい。一覧を必ず人に渡すこと。'
+    - panelist: skeptic-2
+      stance: skeptic
+      vote: approve
+      reason: 新旧のコードを読み合わせた範囲で、意図した不具合の直し（通話の始まりに落ちる穴）のほかに、ふるまいの違いは見つかりませんでした。受領証（コミット 36b4343、dirty は false、exit_code は 0）では、受入基準 238 件がすべて pass です。「コードのふるまいを変えずに設計書と一致させる」という人の答えに応えています。
+      concerns:
+          - help の文とコードに食い違いがあります（ホストを探す順など）。設計書とコードは一致していて、help だけが違います。人への最後の報告に、食い違いの一覧を必ず載せてください。
+          - Windows と macOS の実機、GitHub Actions での実行、gui の画面の写しは、どれも確かめられていません。合格の範囲が Linux 中心であることを、人に伝えてください。
+          - 受入基準のテストは、道具や元のコミットが無い環境では失敗にならず省略されます。今回の受領証に省略はありませんが、ほかの環境の「成功」は件数まで見る必要があります。
+          - sdh check は「条件付きの合格」で、警告は AC-TEST と SIGNOFF-STALE 4 件、未観測は 15 件です。AC-TEST が sdh 側の ID の比べ損ねだという説明は材料によるもので、裏は取っていません。
+          - コミット 72f5e04 は、sdh のエラー 1 件を残したまま入り、次の 5079f12 で直っています。今の状態には影響しません。
+          - 確かめていない範囲がある：テスト・ビルド・sdh は動かしていない。permission の model.yaml と FEAT-0004・0005・0008 以外の機能仕様・FLOW・用語集・spec/detail は差分を中心に見た。help.go・gui.html・build-release.sh と、*_test.go の大半は開いていない（全文は会話の記録）

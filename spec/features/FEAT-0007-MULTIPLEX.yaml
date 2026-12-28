@@ -1,0 +1,95 @@
+format: sdh/feature@1
+id: FEAT-0007-MULTIPLEX
+title: "1 つの通話で同時にいくつも頼む"
+purpose: "コンテナの中の開発者と Claude Code が、時間のかかる依頼の間も、ほかの依頼を出せるようにする。受け手の遅い 1 つの依頼が、通話全体を止めたことがあったため"
+stories: [STORY-0001]
+requirements:
+  - id: REQ-0007-01-INDEPENDENT
+    ears: "データの受け手が遅い流れがあるとき、システムは、ほかの流れと逆向きの流れを止めてはならない"
+    rationale: "INV-0602 から。過去の不具合（main の 13e4ad9）を繰り返さない"
+    touches:
+      context: transport
+      elements: [StreamFlow, INV-0602-WINDOW, INV-0603-RECEIVE-NEVER-BLOCKS]
+  - id: REQ-0007-02-WIRE
+    ears: "版 3 の naisen と話すとき、システムは枠の形・項目の名前・種類・流れの番号を INV-0608 のとおりに使わなければならない"
+    rationale: "ADR-0001 から。同じ版 3 の、並べ替える前の naisen と話が通じるようにする"
+    touches:
+      context: transport
+      elements: [StreamFlow, INV-0601-FRAME-LIMIT, INV-0602-WINDOW, INV-0604-STREAM-ID, INV-0605-ONE-RESULT, INV-0606-CONTENT-OPAQUE, INV-0608-WIRE-V3]
+  - id: REQ-0007-03-CLOSED
+    ears: "通話が終わったか、頼んだ単発コマンドがいなくなったとき、システムは、その依頼を取り消しとして終えなければならない"
+    rationale: "今のコードのふるまい（STORY-0001 の問い：設計書をコードと完全に一致させ、仕様は変えない）。"
+    touches:
+      context: transport
+      elements: [StreamFlow, INV-0605-ONE-RESULT, INV-0607-CONTROL-SOCKET-RELAY]
+acceptance:
+  - id: AC-0007-01-INDEPENDENT
+    requirement: REQ-0007-01-INDEPENDENT
+    given: "100 MB を出すコマンドの naisen run の出力を、読まずに止めている"
+    when: "同じ通話で、同じ向きと逆向きに naisen run echo ok を実行する"
+    then: "どちらも 5 秒以内に ok が出て、終了コード 0 になる"
+  - id: AC-0007-02-INDEPENDENT
+    requirement: REQ-0007-01-INDEPENDENT
+    given: "naisen run sleep 30 を実行している"
+    when: "同じ通話で naisen run echo ok と naisen send を実行する"
+    then: "どちらも 5 秒以内に終わる"
+  - id: AC-0007-03-INDEPENDENT
+    requirement: REQ-0007-01-INDEPENDENT
+    given: "100 MB を標準入力にして naisen run sleep 30 を実行している"
+    when: "同じ通話で、同じ向きと逆向きに naisen run echo ok を実行する"
+    then: "どちらも 5 秒以内に ok が出て、終了コード 0 になる"
+  - id: AC-0007-04-WIRE
+    requirement: REQ-0007-02-WIRE
+    given: "コミット 7c1cc4a（並べ替える前）からビルドした naisen と、今の naisen があり、着信側は端末で起動して y で答える"
+    when: "どちらを発信側にしても、両方の向きで、5 MiB のデータを run の標準入力と出力・send・get・forward でやり取りし、run -C・標準エラー出力・終了コード 3・Ctrl-C での取り消し・send -f・ls・status を行う。別に、着信側に --allow run,get を付けた通話で、send が断られることと、run と get が通ることを見る"
+    then: "断られるもののほかはすべて成功して、中身が 1 バイトも違わず、確認コードと「できること」が両側に出る。その後の hangup で、5 秒以内に両側の通話が終わる"
+  - id: AC-0007-05-WIRE
+    requirement: REQ-0007-02-WIRE
+    given: "コミット 7c1cc4a からビルドした電話どうしが通話中のときと、今の naisen の電話どうしが通話中のときがある"
+    when: "もう一方の版の naisen で、status・list・run・send・send -f・get・ls と、run sleep 60 の Ctrl-C での取り消しを実行する"
+    then: "取り消しは終了コード 130、ほかはすべて 0 で終わる。その後の hangup で、5 秒以内に両側の通話が終わる"
+  - id: AC-0007-06-WIRE
+    requirement: REQ-0007-02-WIRE
+    given: "--auto の内線に、版 3 の発信の枠を直接送って受けさせている"
+    when: "流れの番号 1 で echo hi; exit 3 の run と stdin-eof の枠を送り、終わったら番号 3 で echo hi を同じように送る"
+    then: "番号 1 の stdout と code が 3 の result が返り、番号 3 の stdout と、code の項目が無い result が返る（0 は省く）"
+  - id: AC-0007-07-WIRE
+    requirement: REQ-0007-02-WIRE
+    given: "--auto の内線に、版 3 の発信の枠を直接送って受けさせている"
+    when: "op が nope の枠を送る"
+    then: "「知らない依頼です」を含む err の result が返り、通話は続く"
+  - id: AC-0007-08-WIRE
+    requirement: REQ-0007-02-WIRE
+    given: "--auto の内線に、版 3 の発信の枠を直接送って受けさせている"
+    when: "ヘッダーの長さが 1 MiB を超える枠、データの長さが 1 MiB を超える枠、JSON でないヘッダーの枠を、別々の通話で送る"
+    then: "どれも通話が切れ、内線は次の着信を受けられる"
+  - id: AC-0007-09-WIRE
+    requirement: REQ-0007-02-WIRE
+    given: "--auto の内線に、版 3 の発信の枠を直接送って受けさせている"
+    when: "2 MiB を出す run を頼み、流量を返さずに 2 秒待ってから返す"
+    then: "stdout の枠はどれも 32 KiB 以下で、合計 1,048,576 バイトで止まり、返すと続きが届く"
+  - id: AC-0007-10-WIRE
+    requirement: REQ-0007-02-WIRE
+    given: "--auto の内線に、版 3 の発信の枠を直接送って受けさせている"
+    when: "cat の run に、標準入力を 300 KiB 送る"
+    then: "同じ番号の window の枠が返る"
+  - id: AC-0007-11-WIRE
+    requirement: REQ-0007-02-WIRE
+    given: "--auto の内線に、版 3 の発信の枠を直接送って受けさせている"
+    when: "内線の側で naisen run true を 2 回実行し、どちらにも結果を返す"
+    then: "open の枠の番号が順に 2、4 になる"
+  - id: AC-0007-12-WIRE
+    requirement: REQ-0007-02-WIRE
+    given: "--auto の内線に、版 3 の発信の枠を直接送って受けさせている"
+    when: "終わった流れの番号の stdin の枠を送り、別の番号で run を頼む"
+    then: "run の結果が返る"
+  - id: AC-0007-13-CLOSED
+    requirement: REQ-0007-03-CLOSED
+    given: "naisen run sleep 60 を実行している"
+    when: "naisen hangup を実行する"
+    then: "naisen run が 5 秒以内に終了コード 255 で終わり、相手側の sleep が残らない"
+  - id: AC-0007-14-CLOSED
+    requirement: REQ-0007-03-CLOSED
+    given: "naisen run sleep 60 を実行している"
+    when: "naisen run のプロセスを SIGKILL で止める"
+    then: "相手側の sleep が残らず、通話は続く"

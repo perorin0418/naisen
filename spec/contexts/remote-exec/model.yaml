@@ -1,0 +1,84 @@
+format: sdh/model@1
+context: remote-exec
+value_objects:
+  - name: ExitStatus
+    convention: { range: "unix 頼む側は下位 8 ビット・windows 頼む側はそのまま", usage_error: "2", denied: "126", cannot_start: "127", cancelled: "130", signaled: "143", naisen_failure: "255" }
+  - name: OutputText
+    convention: { encoding: utf8_if_windows_else_raw, streams: stdout_stderr_separate }
+  - name: InputText
+    convention: { encoding: raw }
+  - name: WorkDir
+    convention: { path_style: native_absolute, base: receiver_workdir, home: tilde }
+  - name: ShellCommand
+    convention: { join: oneshot_args_joined_by_space_no_requote, repl: rest_of_line_as_is, shell: sh_c_or_cmd_c_or_naisen_shell }
+aggregates:
+  - name: Execution
+    root: Execution
+    states: [starting, running, finished]
+    terminal: [finished]
+    invariants:
+      - id: INV-0301-EXIT-CODES
+        statement: 受ける側で決める結果の数は、コマンドが終わればその終了コード、permission が断れば 126、naisen がプロセス（シェルそのもの、または --allow-cmd で直接動かすコマンド）を起動できない・作業ディレクトリに移れないなら 127、取り消して止めたとき・終わった後に出力を写し終えるのを待つ間に取り消したとき（INV-0305。例外もそこに書く）は 130（シグナルで終わっていても 130 を優先）、取り消し以外のシグナルで、naisen が起動したプロセスそのものが終わったら、シグナルの種類によらず 143（シェルの中の子なら、シェルが返す値）、標準入力の口を作れないとき・コマンドは 0 で終わったが 3 秒たっても出力を写し終えられないとき（INV-0305）など、終了コードを得られないときは 255。naisen が起動できなかった 127 には「実行できません：理由」の誤りを付ける（シェルが返す 127 には付かないので、見分けられる）。操作の名前では、標準入力の口を作れない 255 が fail_to_prepare、起動できない・作業ディレクトリに移れない 127 が fail_to_launch
+        rationale: FLOW-0001 の通しの約束を remote-exec の側で守る。値は今の版のふるまいを残す
+      - id: INV-0302-STDIN-UNCHANGED
+        statement: 届いた標準入力は、届いた順に 1 バイトも変えずにコマンドの標準入力に書き（空のデータは無視）、終わり（EOF）で閉じる。書き終えた分を、処理した量として通信路に返す。コマンドが標準入力を閉じた後など、書けなかった分は捨て、処理した量に数える
+        rationale: FLOW-0003 から（逆向きの入力は通しの流れの照合の外なので、ここで守る）。パイプで渡すデータを壊さないため
+      - id: INV-0303-OUTPUT-SEPARATE
+        statement: 標準出力と標準エラー出力は分けたまま、それぞれ出した順に返す。ただし、3 秒たっても写し終えられないとき（INV-0305）は、まだ読んでいない出力を捨て、取り消したとき・通話が切れたときは、まだ送っていない出力を捨てる
+        rationale: FLOW-0003 から。スクリプトが標準出力だけを読めるようにする
+      - id: INV-0304-OUTPUT-CONVERT-WINDOWS-ONLY
+        statement: 出力の文字コードを直すのは、受ける側が Windows で、コンソールの出力のコードページ（取れなければ ANSI のコードページ）が UTF-8（65001）でないときだけ。受け取ったまとまりごとに、正しい UTF-8 ならそのまま（最後の切れた文字は次へ持ち越す）、そうでなければコードページの文字として UTF-8 に直す（2 バイト文字の 1 バイト目だけなら持ち越す）。Windows の変換の API が誤りを返したら元のバイトのまま返す（コードページに無い並びは誤りにならず、Windows が決める字に置き換わることがある）。コマンドが終わったら、持ち越しをコードページの文字として直して書き出す（API が誤りを返したらそのまま）。標準出力と標準エラー出力は別々に直す
+        rationale: FLOW-0003 の通しの約束を remote-exec の側で守る。今の版のふるまいを残す
+      - id: INV-0305-STOP
+        statement: コマンドが終わる前に取り消したときは、Windows 以外ではプロセスグループ全体に SIGKILL を送り、Windows では起動したプロセスだけを止める（Windows では孫のプロセスが残りうる）。起動の前に届いた取り消しは、起動した直後に効く（起動できなければ 127）。止めた後も、出力を握ったままのプロセス（Windows の孫や、グループを抜けた子）が残っていれば、最大 3 秒待ってから結果を返す。コマンドが終わって 3 秒たっても出力を写し終えられないとき（残った子のプロセスが出力を握ったまま、または頼む側の読み取りが遅い）は、残りの出力を読むのをやめ、コマンドが 0 で終わっていれば結果の数は 255、0 以外で終わっていればその値（INV-0301）にする（届くはずの出力がすべて届いていても 255 になることがある）。頼む側が読まず、流量（INV-0602 の 1 MiB）に空きが無い間は、3 秒を過ぎても、空きができるか取り消されるまで結果を返さない。コマンドが終わった後、結果を返さないうちに取り消したときは、SIGKILL を送らず（子のプロセスは残りうる）、結果の数は 130 になる。返すのは、子のプロセスを待っていれば 3 秒の待ちが終わってから（子が出力を閉じるか、さらに書けば、それより早いことがある）、流量の空きを待っていればすぐ。ただし、流量の空きを待っていたときは、取り消しと結果が同時になるので、130 でなく、取り消さないときの値（255 かコマンドの値）になることがある
+        rationale: 今の版のふるまいを残す。Unix では Ctrl-C で相手側に孫のプロセスを残さない。Windows の限りは視野外の OS の振る舞いとして README に書く
+      - id: INV-0306-ALLOWED-NO-SHELL
+        statement: --allow-cmd で限っているときは、permission が分けた語のまま、シェルを通さずに、受ける側の PATH から探して実行する（語に区切り文字を含めば、そのパスを使う。相対パスは、コマンドを実行する作業ディレクトリが基準で、頼む側が -C を付ければそのディレクトリが基準になる）
+        rationale: REL-0006 から。語の分け方を permission の 1 か所に持つ
+      - id: INV-0307-CHECK-BEFORE-LAUNCH
+        statement: 受ける側は、permission の判断をプロセスを起動する前に行う。断ったら起動しない
+        rationale: 断ったコマンドが一瞬でも動かないようにする（ストーリー STORY-0001：確かめた相手とだけ）
+    commands:
+      - name: request
+      - name: launch
+        from: [starting]
+        to: running
+      - name: refuse
+        emits: [CommandFinished]
+        from: [starting]
+        to: finished
+      - name: fail_to_prepare
+        emits: [CommandFinished]
+        from: [starting]
+        to: finished
+      - name: fail_to_launch
+        emits: [CommandFinished]
+        from: [starting]
+        to: finished
+      - name: produce_output
+        emits: [OutputProduced]
+        from: [running]
+        to: running
+      - name: exit
+        emits: [CommandFinished]
+        from: [running]
+        to: finished
+      - name: cancel
+        from: [running]
+        to: running
+events:
+  - name: CommandFinished
+  - name: OutputProduced
+policies:
+  - id: POL-0301-SHELL
+    name: ShellSelection
+    statement: シェルは、NAISEN_SHELL があれば空白で分けた語（引用符は解釈しない）の後にコマンドラインを付けたもの、無ければ Windows 以外は sh -c、Windows は cmd /C。Windows でシェルが cmd（大文字小文字は区別しないが、付ける拡張子は小文字の .exe だけ）なら、コマンドラインを /S /C "…" の形に固定する
+    rationale: 今の版のふるまいを残す。利用者が pwsh などを選べるようにする
+  - id: POL-0302-REQUESTER
+    name: Requester
+    statement: 頼む側は、単発コマンドの run では引数を空白 1 つでつないで 1 行のコマンドラインにし（引用符は付け直さない）、対話プロンプトの run では、行の残りから前後の空白を除いて、そのまま送る（-C と -n は無く、書けば相手側のコマンドの一部になる）。-C の作業ディレクトリは受ける側で解く。標準入力は、単発コマンドで -n が無く、標準入力が端末でないときだけ渡し、それ以外はすぐに終わりを送る。頼む側で標準入力を途中で読めなくなっても誤りにせず、終わりとして送る。出力を書けない誤りは無視し、結果の数は変えない。ただし Windows 以外で、標準出力か標準エラー出力の読み手が先に閉じた後に出力を書こうとすると（naisen run … | head など）、頼む側のプロセスが SIGPIPE で終わり（シェルからは 141）、相手には取り消しが送られる。電話につないだ後の 1 回目の Ctrl-C（SIGTERM も同じ。つなぐ前はシグナルで終わる。POL-0706）は取り消しを送り、受ける側が返した結果の数をそのまま使う（止めたか、終わった後に出力を写し終えるのを待つ間に届いたなら 130。先に結果が決まっていた・断られた・起動できない・通話が切れたなら、それぞれの値）。単発コマンドでは 2 回目の Ctrl-C ですぐ 130（対話プロンプトでは、2 回目も取り消しを送るだけ）。使う電話を選べない（通話中が無い・2 つ以上ある）・制御ソケットにつなげない・通話が途中で切れた・結果に誤りの文があるのに終了コードが 0 だったら 255 を結果にする
+    rationale: 今の版のふるまいを残す（ssh と同じつなぎ方）。FLOW-0001 の頼む側の値を remote-exec の 1 か所に置く（操作口はこの値をそのまま終了コードにする）
+  - id: POL-0303-NOTIFY-RECEIVER
+    name: NotifyReceiver
+    statement: 受ける側の画面に「← 相手が実行：コマンド」を出す。断ったときは、--allow で run を許していなければ「← 相手の依頼を断りました：理由」（コマンドは出ない）、--allow-cmd で断ったなら「← 相手の実行を断りました：コマンド（理由）」を出す
+    rationale: 今の版のふるまいを残す。受ける側の利用者が、自分のマシンで何が動いたかを知る

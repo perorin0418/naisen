@@ -1,0 +1,6 @@
+format: sdh/delegations@1
+delegations:
+    - story: STORY-0001
+      cycle: new
+      by: perorin-toyoko@outlook.jp
+      at: "2026-12-21T15:40:49Z"

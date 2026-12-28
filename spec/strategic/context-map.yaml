@@ -1,0 +1,135 @@
+format: sdh/context-map@1
+name: naisen（内線）
+purpose: koya の隔離コンテナの中と外（ホスト）で、確かめた相手とだけ、コマンドの実行とファイル・ディレクトリのやり取りをする
+background: |
+  koya のコンテナは、ホストから隔離して作業するためのもの。ところが作業の途中で、ホストにしかない道具（ビルドの環境・認証済みのコマンド・GUI）や
+  ファイルを使いたくなることがある。隔離をまるごと外さずに、その場だけ、確かめた相手との間でコマンドとファイルをやり取りできるようにするのが naisen。
+  今の版（v0.4.x）は、使いながらその場の流れで作り足してきたため、仕様書（README）とコードが揃っていない。どこに何があるかが仕様から追えず、
+  ふるまいの決まり（例：終了コードの値、一覧を見せる条件）がコードの中にしか無い。
+  そこで設計書を作り、今のコードと完全に一致させる。機能の改善も仕様の変更もしない（STORY-0001 の問いの答え）。
+contexts:
+  - name: line
+    title: 内線
+    layers: [domain, application, infrastructure]
+  - name: permission
+    title: 相手にできることの限り
+    layers: [domain, application]
+  - name: remote-exec
+    title: コマンドの実行
+    layers: [domain, application, infrastructure]
+  - name: file-transfer
+    title: ファイルのやり取り
+    layers: [domain, application, infrastructure]
+  - name: port-forward
+    title: TCP の転送
+    layers: [domain, application, infrastructure]
+  - name: transport
+    title: 通話の通信路
+    layers: [domain, infrastructure]
+  - name: console
+    title: 利用者の操作口
+    layers: [application, infrastructure, presentation]
+  - name: self-update
+    title: 更新
+    layers: [domain, application, infrastructure]
+relations:
+  # 通信路は、通話が始まった後の 1 本の接続の上に、決まった形の「流れ」を貸す。業務の言葉を持たない
+  - id: REL-0001-TRANSPORT-LINE
+    upstream: transport
+    downstream: line
+    pattern: open-host-service
+    carries: [Stream]
+    rationale: AI が決めた：内線は、最初の取り交わし（発信・問い合わせ・応答・断り・通信の版）を通信路の外で、版によらない形のまま行い（ADR-0001。バイト列の形は通信路の枠と同じなので、枠を読み書きする関数だけは通信路のものを使う）、通話が始まった後の接続を通信路に渡して多重化させる。切るときは、どの流れにも属さない bye の枠で知らせる（送る口と、届いたことを知らせる口を通信路が出す）。通信路は内線の言葉（番号・確認コード）を知らずに済むよう、流れの決まった形（始まり・データ・終わり・取り消し・結果）と bye の口だけを出す。ただし、前の版と同じ枠を読めない枠として扱うため、hello の項目の名前と型の写しだけは通信路も持つ（値は使わない。形を決めるのは line と permission で、写しはそれに合わせる。INV-0601）
+  - id: REL-0002-TRANSPORT-EXEC
+    upstream: transport
+    downstream: remote-exec
+    pattern: open-host-service
+    carries: [Stream]
+    rationale: AI が決めた：コマンドの実行は、標準入出力と結果（終了コード）を流れで運ぶ。流量の制御は通信路が持ち、実行は流れを読み書きするだけにする（遅い依頼が他を止めないことを、ほかの仕事と切り離して確かめられるようにするため）
+  - id: REL-0003-TRANSPORT-FILE
+    upstream: transport
+    downstream: file-transfer
+    pattern: open-host-service
+    carries: [Stream]
+    rationale: AI が決めた：ファイルのやり取りは、まとめたファイルの中身と一覧を流れで運ぶ。理由は REL-0002 と同じ
+  - id: REL-0004-TRANSPORT-FORWARD
+    upstream: transport
+    downstream: port-forward
+    pattern: open-host-service
+    carries: [Stream]
+    rationale: AI が決めた：TCP の転送は、転送する接続ごとに 1 つの流れを使う。理由は REL-0002 と同じ
+  - id: REL-0014-TRANSPORT-CONSOLE
+    upstream: transport
+    downstream: console
+    pattern: open-host-service
+    carries: [Stream]
+    rationale: AI が決めた：単発コマンドと gui は、制御ソケットを通って通話中のプロセスに頼み、通話中のプロセスはそれを通話の流れにそのまま中継する（status と hangup を除く）。制御ソケットの上も同じ流れの形を使い、中継で中身を解釈しない
+  # 相手にできることの限りは、取り交わす内線・見せる操作口・依頼を受ける 3 つの仕事に、同じ規則を貸す
+  - id: REL-0005-PERMISSION-LINE
+    upstream: permission
+    downstream: line
+    pattern: customer-supplier
+    carries: [Grant]
+    rationale: ストーリー STORY-0001 から（確かめた相手とだけ）：通話の始めの取り交わし（発信と応答）で、お互いの「相手にできること」を運ぶ。発信側の限りは着信の確かめの画面に、着信側の限りは応答で発信側に届く。中身の書き方と読み方と表示の文は permission が決め、内線はそのまま運ぶ。内線は、自分の側の限りを permission の判断の口から、相手の側の限りを取り交わしで届いた Grant から得て、permission の Grant が作る文を、着信の確かめ・起動時・通話の開始時・status の行に入れる
+  - id: REL-0006-PERMISSION-EXEC
+    upstream: permission
+    downstream: remote-exec
+    pattern: customer-supplier
+    carries: [Grant, CommandWords]
+    rationale: ストーリー STORY-0001 から：頼まれたコマンドを実行してよいかは permission が判断し、--allow-cmd のときは permission が分けた語のまま、シェルを通さずに実行する。語の分け方を 2 か所に持たないため、実行は分けた語を受け取るだけにする。断ったときに終了コードを 126 にするのは remote-exec
+  - id: REL-0007-PERMISSION-FILE
+    upstream: permission
+    downstream: file-transfer
+    pattern: customer-supplier
+    carries: [Grant]
+    rationale: ストーリー STORY-0001 から：送る・受け取る・一覧を見せてよいかは permission が判断する（一覧は send か get を許していれば見せる、という依頼の種類の間の関係も permission が持つ）
+  - id: REL-0008-PERMISSION-FORWARD
+    upstream: permission
+    downstream: port-forward
+    pattern: customer-supplier
+    carries: [Grant]
+    rationale: ストーリー STORY-0001 から：相手から頼まれて、こちらから TCP でつないでよいかは permission が判断する
+  - id: REL-0015-PERMISSION-CONSOLE
+    upstream: permission
+    downstream: console
+    pattern: conformist
+    carries: [Grant]
+    rationale: AI が決めた：--allow・--allow-cmd の書き方の読み方と、「相手にできること」の表示の文は permission が決める。操作口はコマンドラインからそのまま渡して判断の口を受け取り、内線と各仕事に渡す。文は内線が画面と status の行に入れ、操作口はそれをそのまま出す。見せる文と判断が同じ規則から出るようにするため（FLOW-0002）
+  # 操作口は、利用者の入力を各仕事の頼み方に直し、結果をそのまま見せる。言葉と判断は上流のものを使う
+  - id: REL-0009-LINE-CONSOLE
+    upstream: line
+    downstream: console
+    pattern: conformist
+    carries: [CallInfo, Grant, Number, NumberReservation]
+    rationale: AI が決めた：操作口は、内線の状態（番号・相手・作業ディレクトリ・確認コード・お互いにできること・話し中などの状態）をそのまま表示する。着信の確かめの文・聞く手順・期限（15 分）は内線が持ち、操作口は、画面と入力（Ctrl-C と入力行）をその口に入れる。gui と単発コマンドの Ctrl-C も、同じ画面と入力の型を使う
+  - id: REL-0010-EXEC-CONSOLE
+    upstream: remote-exec
+    downstream: console
+    pattern: conformist
+    carries: [ExitStatus, OutputText, InputText]
+    rationale: AI が決めた：操作口は、頼むときはコマンドラインと標準入力を remote-exec の頼み方のまま渡し、終了コードと出力は相手側の実行の結果をそのまま返す。出力と標準入力はバイトの並びのまま受け渡し、OutputText・InputText の型は remote-exec の中だけで使う（加工すると、スクリプトや Claude Code が結果で判断できなくなる）
+  - id: REL-0011-FILE-CONSOLE
+    upstream: file-transfer
+    downstream: console
+    pattern: conformist
+    carries: [Listing, RemotePath, TransferStats]
+    rationale: AI が決めた：操作口は、送る・受け取る・一覧を file-transfer の頼み方で頼み、結果をそのまま見せる。gui のこちら側の一覧・ドロップしたファイルの一時置き・zip も file-transfer に頼む（POL-0403）。パスと件数の文は文字列で受け渡す
+    translations:
+      - id: TR-0001-LISTING-LOCAL-TIME
+        value: Listing
+        source: raw
+        from: { time: unix_seconds }
+        to:   { time: local_minutes }
+        rationale: AI が決めた：一覧の更新日時は、時刻の帯によらない UNIX 時刻の秒で運び、naisen ls の画面では、表示するプロセスの時刻の帯で分までにして出す（今の表示と README の「更新日時（こちらの時刻）」のとおり）。--json では UNIX 時刻の秒のまま出す。gui の表し方は FLOW-0004 に書く
+  - id: REL-0012-FORWARD-CONSOLE
+    upstream: port-forward
+    downstream: console
+    pattern: conformist
+    carries: [ForwardSpec]
+    rationale: AI が決めた：転送の指定（こちらのポート・相手側の宛先）の読み方は port-forward が決め、操作口はコマンドラインからそのまま渡す
+  - id: REL-0013-UPDATE-CONSOLE
+    upstream: self-update
+    downstream: console
+    pattern: conformist
+    carries: [ReleaseVersion]
+    rationale: AI が決めた：版の比べ方・置き換えの手順は self-update が持ち、操作口は結果（今の版・新しい版・置き換えたか）を表示し、起動のときに後片付けを呼ぶだけにする。配布ファイルの名前と形は self-update が決め（INV-0801）、操作口のビルドスクリプト（scripts）がそれに合わせる。スクリプトは AssetName・Checksum の型を使わず、文の約束に合わせるだけなので、carries に入れない

@@ -1,0 +1,123 @@
+{
+  "format": "sdh/demo@1",
+  "kind": "full",
+  "story": "STORY-0001",
+  "title": "naisen のお披露目",
+  "summary": "コンテナの中と外で、確かめた相手とだけ、コマンドとファイルをやり取りできます。その決まりが、設計書とコードの両方でそろいました。",
+  "scenes": [
+    {
+      "title": "ホストで電話を待つ",
+      "narration": "ホストで naisen を起動すると番号が付き、コンテナの中の電話帳に、かけられる内線として並びます。",
+      "points": [
+        "番号でかけられる",
+        "電話帳で相手が分かる"
+      ],
+      "screen": {
+        "kind": "terminal",
+        "body": "[ホスト]\n$ naisen\nnaisen: あなたの番号は 1 です（127.0.0.1:7651 で待っています。終わるには Ctrl-C）\nnaisen: koya の中から naisen call 1 でかけられます\n\n[コンテナ]\n$ naisen list\n  かけ方       状態        取り方    相手            作業ディレクトリ\n  1@127.0.0.1  待ち受け中  手で取る  root@my-pc  /srv/host/work",
+        "caption": "1 台のマシンの中にホスト役とコンテナ役を作って写しました。マシンの名前は my-pc に置き換えています"
+      },
+      "say": "ホストでないせんを起動すると番号が付き、コンテナの中の電話帳に、かけられる内線として並びます。"
+    },
+    {
+      "title": "確かめた相手とだけつながる",
+      "narration": "コンテナからかけると、両方の画面に同じ 4 桁の確認コードが出ます。ホストの人が見比べて y と答えたときだけ、通話が始まります。",
+      "points": [
+        "両方に同じ確認コード",
+        "受けるかは人が決める"
+      ],
+      "screen": {
+        "kind": "terminal",
+        "body": "[コンテナ]\n$ naisen call 1\nnaisen: 番号 1（127.0.0.1:7651）にかけています… 確認コード 6143（相手の画面に同じコードが出ます。やめるには Ctrl-C）\n\n[ホスト]\n着信: root@my-pc（番号 1、linux）\n  作業ディレクトリ: /srv/koya/work\n  確認コード: 6143（発信側の画面と同じか確かめてください）\n受けると、相手はこのマシンで root の権限でコマンドを実行し、ファイルを読み書きできます。\n受けますか？ [y/N]: y\nnaisen: 番号 1 と通話を始めました（相手: root@my-pc、作業ディレクトリ /srv/koya/work）",
+        "caption": "1 台のマシンの中にホスト役とコンテナ役を作って写しました。マシンの名前は my-pc に置き換えています"
+      },
+      "say": "コンテナからかけると、両方の画面に同じよんけたの確認コードが出ます。ホストの人が見比べて、ワイと答えたときだけ、通話が始まります。"
+    },
+    {
+      "title": "ホストにしかない道具を使う",
+      "narration": "コンテナに無い道具も、naisen run を付けるとホストで動きます。結果の終了コードもそのまま返るので、Claude Code やスクリプトが成否を判断できます。",
+      "points": [
+        "出力がそのまま届く",
+        "終了コードがそのまま返る"
+      ],
+      "screen": {
+        "kind": "terminal",
+        "body": "[コンテナ]\n$ hosttool ok.txt\nsh: line 1: hosttool: command not found\n（終了コード 127）\n$ naisen run hosttool ok.txt\nホストにしかない道具で、ok.txt を検査しました\n（終了コード 0）\n$ naisen run hosttool bad.txt\nホストにしかない道具で、bad.txt を検査しました\n（終了コード 3）\n\n[ホスト]\n← 相手が実行: hosttool ok.txt\n← 相手が実行: hosttool bad.txt",
+        "caption": "かっこの中の終了コードは、写すときに書き添えました"
+      },
+      "say": "コンテナに無い道具も、ないせん ランを付けるとホストで動きます。結果の終了コードもそのまま返るので、クロードコードやスクリプトが成否を判断できます。"
+    },
+    {
+      "title": "ファイルとディレクトリをやり取りする",
+      "narration": "ホストのファイルを見て、受け取り、コンテナのディレクトリを丸ごと送れます。何が行き来したかは、ホストの画面にも出ます。",
+      "points": [
+        "一覧・受け取り・送り",
+        "ディレクトリも丸ごと",
+        "ホストにも記録が出る"
+      ],
+      "screen": {
+        "kind": "terminal",
+        "body": "[コンテナ]\n$ naisen ls\n相手側 /srv/host/work:\n2026-12-22 13:35  20  report.csv\n$ naisen get report.csv .\n受け取りました → /srv/koya/work/report.csv（1 ファイル、20 B）\n$ naisen send src .\n送りました → 相手側 /srv/host/work/src（2 ファイル、11 B）\n\n[ホスト]\n← 相手にファイルを渡します: /srv/host/work/report.csv\n← 渡しました: /srv/host/work/report.csv（1 ファイル、20 B）\n← 相手がファイルを送ってきます → /srv/host/work\n← 受け取りました: /srv/host/work/src（2 ファイル、11 B）",
+        "caption": "1 台のマシンの中にホスト役とコンテナ役を作って写しました。マシンの名前は my-pc に置き換えています"
+      }
+    },
+    {
+      "title": "ホストのサーバーにつなぐ",
+      "narration": "ホストの中だけで動いているサーバーにも、コンテナの中のポートからつながります。",
+      "points": [
+        "通話の中を通る",
+        "ホストのポートを外に開けない"
+      ],
+      "screen": {
+        "kind": "terminal",
+        "body": "[コンテナ]\n$ naisen forward 18000 localhost:8000\nnaisen: 127.0.0.1:18000 → 相手側の localhost:8000 を転送しています（番号 1 の電話。終わるには Ctrl-C）\n\n[コンテナの別の端末]\n$ curl -s http://127.0.0.1:18000/report.csv\nid,total\n1,120\n2,80",
+        "caption": "1 台のマシンの中にホスト役とコンテナ役を作って写しました。マシンの名前は my-pc に置き換えています"
+      }
+    },
+    {
+      "title": "許すことを限る",
+      "narration": "ホストで許すことを決めて起動すると、それ以外は断ります。何が許されているかは、かけた側の画面にも出ます。",
+      "points": [
+        "許した道具だけ動く",
+        "ほかは断る",
+        "限りは両方に見える"
+      ],
+      "screen": {
+        "kind": "terminal",
+        "body": "[ホスト]\n$ naisen --allow run,get --allow-cmd hosttool\nnaisen: 相手がこちらでできること: run（hosttool だけ）、get\n\n[コンテナ]\nnaisen: こちらが相手でできること: run（hosttool だけ）、get\n$ naisen run rm report.csv\nnaisen: 相手は、このコマンドを許していません（許しているのは hosttool）\n（終了コード 126）\n$ naisen send src/note.txt .\nnaisen: 相手は send を許していません\n（終了コード 1）",
+        "caption": "画面から、関わる行だけを抜き出しました"
+      }
+    },
+    {
+      "title": "設計書ができ、コードがそれに沿って並んだ",
+      "narration": "コードだけでは分からなかった決まりを設計書に書き、コードをその 8 つの区分に沿って並べ替えました。決まりどおりに動くことを、238 件のテストで確かめています。",
+      "points": [
+        "区分は 8 つ",
+        "テスト 238 件",
+        "機能の追加や変更はしていない"
+      ],
+      "screen": {
+        "kind": "terminal",
+        "body": "$ ls spec/contexts\nconsole\nfile-transfer\nline\npermission\nport-forward\nremote-exec\nself-update\ntransport\n\n$ sdh status\nfield                  審査：有効　確かめた回数：見直しの後 0 回　AI の合議で確かめた\nstrategy               審査：有効　確かめた回数：見直しの後 0 回　AI の合議で確かめた\nmodel                  承認：有効　確かめた回数：見直しの後 0 回　AI の合議で確かめた\nfeature                承認：有効　確かめた回数：見直しの後 0 回　AI の合議で確かめた\nverify                 承認：有効　確かめた回数：見直しの後 0 回　AI の合議で確かめた",
+        "caption": "設計書は spec/ にあります"
+      },
+      "say": "コードだけでは分からなかった決まりを設計書に書き、コードをその やっつの区分に沿って並べ替えました。決まりどおりに動くことを、にひゃくさんじゅうはち件のテストで確かめています。"
+    },
+    {
+      "title": "隔離を保ったまま、作業を進められる",
+      "narration": "コンテナの隔離は残したまま、確かめた相手にだけ頼んで、ホストの道具とファイルを使えます。Windows と macOS での動きと、GitHub での自動テストは、まだ確かめていません。",
+      "points": [
+        "ホストの道具とファイルが使える",
+        "まだ：Windows・macOS での確かめ",
+        "まだ：GitHub での自動テスト",
+        "ブラウザーの画面は、このデモでは見せていない"
+      ],
+      "screen": {
+        "kind": "terminal",
+        "body": "[コンテナ]\n$ naisen status\n番号 1: 通話中（13:35:16 から、2s 経過）\n  相手: root@my-pc（番号 1、linux）\n  相手の作業ディレクトリ: /srv/host/work\n  自分の作業ディレクトリ: /srv/koya/work\n  相手がこちらでできること: 何でも（run・send・get・ls・forward）\n  こちらが相手でできること: 何でも（run・send・get・ls・forward）",
+        "caption": "1 台のマシンの中にホスト役とコンテナ役を作って写しました。マシンの名前は my-pc に置き換えています"
+      },
+      "say": "コンテナの隔離は残したまま、確かめた相手にだけ頼んで、ホストの道具とファイルを使えます。ウィンドウズとマックオーエスでの動きと、ギットハブでの自動テストは、まだ確かめていません。"
+    }
+  ]
+}

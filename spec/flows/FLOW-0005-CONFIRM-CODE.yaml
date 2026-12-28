@@ -1,0 +1,16 @@
+format: sdh/flow@1
+id: FLOW-0005-CONFIRM-CODE
+title: 発信側が作った確認コードと発信の情報が、両方の画面に出るまで
+carries: CallInfo
+steps:
+  - context: line
+    produces: CallPlaced
+  - context: console
+    via: REL-0009-LINE-CONSOLE
+end_to_end:
+  - id: E2E-0005-CONFIRM-CODE-SAME
+    statement: |
+      発信側の画面に出る確認コードと、着信側の着信の確かめの画面に出る確認コードは、同じ 4 桁（先頭の 0 も数える）である。
+      着信側の画面に出る発信側のユーザー名・ホスト名・作業ディレクトリ・OS・koya のプロファイル・番号・相手にできることは、発信側の実際の値と一致する（作業ディレクトリは、発信側の内線を起動したときの値）。
+    tolerance: 0
+    rationale: ストーリー STORY-0001 から（確かめた相手とだけ）：着信側の人は、2 つの画面の確認コードを見比べて、着信が自分の発信によるものかを確かめる。コードか情報が 1 つでもずれると、確かめられない

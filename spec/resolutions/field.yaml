@@ -1,0 +1,19 @@
+format: sdh/resolutions@1
+bundle: field
+entries:
+    - key: F4:field-reader-html
+      rule: F4
+      title: 2 つの言語は、sdh コマンドが解析できないので、AI が読みます（目視）。
+      how: accepted
+      note: 5 体ともそのままでよいとした。gui.html と build-release.sh は 1 ファイルずつで、sdh が解析できない言語なので AI の目視で読むのが妥当。gui は画面の写しでも確かめる。実装と検証までに目視の記録を残すことが条件（中立・反対派 1）
+      by: ai-panel
+      at: "2026-12-21T15:52:16Z"
+      via: panel
+    - key: F6:field-out
+      rule: F6
+      title: 次の 8 件は、sdh コマンドが検査しません。検査しないまま進めてよいですか。
+      how: accepted
+      note: 5 体ともそのままでよいとした。視野外の 8 件は OS・実行環境・ブラウザー・外部サービス・CI・外部ライブラリ・Claude Code の解釈など、ソースから観測できないものに限っており、どれにも代わりの確かめ方が書いてある。naisen のコードが持つ判断（ホストを探す順・文字コードの変換・ブラウザーの選び方・シグナルと権限）は視野の中に残してある。プラグインの文書は後の工程で確かめた跡を残す（反対派 1）
+      by: ai-panel
+      at: "2026-12-21T15:52:16Z"
+      via: panel
